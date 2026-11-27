@@ -199,7 +199,12 @@ func tailscalePacketListener(name string, noUDP bool, d C.Dialer) func(ctx conte
 			return newTailscaleNoUDPConn(), nil
 		}
 		log.Debugln("[Tailscale](%s) SystemPacketListener: start listen %s %s", name, network, address)
-		pc, err := d.ListenPacket(ctx, network, address, netip.AddrPort{})
+		// a valid rAddrPort of the right family (mihomo #3535)
+		rAddrPort := netip.AddrPortFrom(netip.IPv4Unspecified(), 0)
+		if strings.HasSuffix(network, "6") {
+			rAddrPort = netip.AddrPortFrom(netip.IPv6Unspecified(), 0)
+		}
+		pc, err := d.ListenPacket(ctx, network, address, rAddrPort)
 		log.Debugln("[Tailscale](%s) SystemPacketListener: finish listen %s %s, err: %v", name, network, address, err)
 		return pc, err
 	}
