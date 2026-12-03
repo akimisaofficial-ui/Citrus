@@ -36,6 +36,7 @@ type AnyTLSOption struct {
 	ShadowTLSOpts            ShadowTLSOptions `proxy:"shadow-tls-opts,omitempty"`
 	RestlsOpts               RestlsOptions    `proxy:"restls-opts,omitempty"`
 	JLSOpts                  JLSOptions       `proxy:"jls-opts,omitempty"`
+	FragmentOpts             FragmentOption   `proxy:"fragment-opts,omitempty"`
 	ClientFingerprint        string           `proxy:"client-fingerprint,omitempty"`
 	SkipCertVerify           bool             `proxy:"skip-cert-verify,omitempty"`
 	NameCertVerify           string           `proxy:"name-cert-verify,omitempty"`
@@ -109,12 +110,10 @@ func NewAnyTLS(option AnyTLSOption) (*AnyTLS, error) {
 		option: &option,
 	}
 	outbound.dialer = option.NewDialer(outbound.DialOptions())
-	singDialer := proxydialer.NewSingDialer(outbound.dialer)
 
 	tOption := anytls.ClientConfig{
 		Password:                 option.Password,
 		Server:                   M.ParseSocksaddrHostPort(option.Server, uint16(option.Port)),
-		Dialer:                   singDialer,
 		ClientMetadata:           option.ClientMetadata,
 		IdleSessionCheckInterval: time.Duration(option.IdleSessionCheckInterval) * time.Second,
 		IdleSessionTimeout:       time.Duration(option.IdleSessionTimeout) * time.Second,
@@ -150,6 +149,10 @@ func NewAnyTLS(option AnyTLSOption) (*AnyTLS, error) {
 	if len(securityModes) > 1 {
 		return nil, errors.New("security modes are mutually exclusive: " + strings.Join(securityModes, ", "))
 	}
+	if outbound.dialer, err = fragmentDialerOf(option.Name, option.FragmentOpts, option.BasicOption, outbound.dialer, true, len(securityModes) > 0); err != nil {
+		return nil, err
+	}
+	tOption.Dialer = proxydialer.NewSingDialer(outbound.dialer)
 	tlsConfig := &v2ray.TLSConfig{
 		Host:              option.SNI,
 		SkipCertVerify:    option.SkipCertVerify,

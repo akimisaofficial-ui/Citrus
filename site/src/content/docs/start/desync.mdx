@@ -60,6 +60,8 @@ rules:
 
 Нужен хотя бы один из `tlsrec`, `split`, `random`, `fake` или `udp`. `tfo`, `mptcp` и `dialer-proxy` не принимаются: с TFO ClientHello ушёл бы вместе с SYN, до того как его можно разделить. Способ, который операционная система не реализует, — ошибка конфига с названием системы и причиной, а не молчаливый DIRECT.
 
+ClientHello, который прокси VLESS, Trojan или AnyTLS шлёт своему серверу, режет [`fragment-opts`](/Citrus/start/fragment/) у самого прокси.
+
 ## Операционные системы
 
 | Параметр | Windows | Linux | Android | macOS |

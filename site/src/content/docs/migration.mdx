@@ -80,6 +80,7 @@ VMess (вместе с mKCP, mekya и TLSMirror), ShadowsocksR, Hysteria v1, TUI
 - **Ссылки `http(s)://` и `socks5://`** больше не включают `skip-cert-verify` сами; только если в ссылке есть `skip-cert-verify`, `allowInsecure` или `insecure` со значением 1 или true.
 - **`tcp-concurrent`** набирает не больше 8 адресов на соединение и 4 одновременно, проигравшие попытки отменяются.
 - **DIRECT** подключается к тому адресу, который проверили IP-правила, а не резолвит имя заново.
+- **`fragment-opts`** у VLESS, Trojan и AnyTLS режет ClientHello, а mihomo этот ключ пропускает. `packets` не `tlshello`, неверное значение, прокси без `tls` или с shadow-tls, restls, jls — ошибка конфига; см. [Дробление ClientHello](/Citrus/start/fragment/).
 
 ## Обновление ядра
 
