@@ -60,6 +60,8 @@ rules:
 
 At least one of `tlsrec`, `split`, `random`, `fake` or `udp` is required. `tfo`, `mptcp` and `dialer-proxy` are refused: with TFO the ClientHello would leave with the SYN, before it could be split. A method that the operating system does not implement is a config error that names the system and the reason, never a silent DIRECT.
 
+The ClientHello of a VLESS, Trojan or AnyTLS proxy's connection to its server is cut by [`fragment-opts`](/Citrus/en/start/fragment/) on the proxy itself.
+
 ## Operating systems
 
 | Option | Windows | Linux | Android | macOS |

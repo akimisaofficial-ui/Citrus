@@ -62,6 +62,7 @@ type TrojanOption struct {
 	RestlsOpts        RestlsOptions    `proxy:"restls-opts,omitempty"`
 	JLSOpts           JLSOptions       `proxy:"jls-opts,omitempty"`
 	RealityOpts       RealityOptions   `proxy:"reality-opts,omitempty"`
+	FragmentOpts      FragmentOption   `proxy:"fragment-opts,omitempty"`
 	GrpcOpts          GrpcOptions      `proxy:"grpc-opts,omitempty"`
 	WSOpts            WSOptions        `proxy:"ws-opts,omitempty"`
 	SSOpts            TrojanSSOption   `proxy:"ss-opts,omitempty"`
@@ -341,6 +342,10 @@ func NewTrojan(option TrojanOption) (*Trojan, error) {
 	}
 	if len(securityModes) > 1 {
 		return nil, errors.New("security modes are mutually exclusive: " + strings.Join(securityModes, ", "))
+	}
+	plugin := t.shadowTLSConfig != nil || t.restlsConfig != nil || t.jlsConfig != nil
+	if t.dialer, err = fragmentDialerOf(option.Name, option.FragmentOpts, option.BasicOption, t.dialer, true, plugin); err != nil {
+		return nil, err
 	}
 
 	if option.SSOpts.Enabled {
