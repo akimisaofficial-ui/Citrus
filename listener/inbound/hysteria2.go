@@ -1,10 +1,13 @@
 package inbound
 
 import (
+	"net"
+	"os"
 	"strings"
 
 	C "github.com/metacubex/mihomo/constant"
 	LC "github.com/metacubex/mihomo/listener/config"
+	"github.com/metacubex/mihomo/listener/hysteria2orig"
 	"github.com/metacubex/mihomo/listener/inbounduser"
 	"github.com/metacubex/mihomo/listener/sing_hysteria2"
 	"github.com/metacubex/mihomo/log"
@@ -86,8 +89,23 @@ func (o Hysteria2Option) Equal(config C.InboundConfig) bool {
 type Hysteria2 struct {
 	*Base
 	config *Hysteria2Option
-	l      *sing_hysteria2.Listener
+	l      hysteria2Listener
 	ts     LC.Hysteria2Server
+}
+
+type hysteria2Listener interface {
+	Close() error
+	AddrList() []net.Addr
+}
+
+// useOriginalHysteria2 (AoiVPN fork) picks the server: the original Hysteria
+// (apernet/hysteria core) unless the config needs what only sing-quic has, or
+// CITRUS_HYSTERIA2=sing asks for sing-quic everywhere (a rollback without a new build).
+func useOriginalHysteria2(ts LC.Hysteria2Server) (bool, string) {
+	if strings.EqualFold(os.Getenv("CITRUS_HYSTERIA2"), "sing") {
+		return false, "CITRUS_HYSTERIA2=sing"
+	}
+	return hysteria2orig.Supported(ts)
 }
 
 func NewHysteria2(options *Hysteria2Option) (*Hysteria2, error) {
@@ -152,11 +170,17 @@ func (t *Hysteria2) Address() string {
 // Listen implements constant.InboundListener
 func (t *Hysteria2) Listen(tunnel C.Tunnel) error {
 	var err error
-	t.l, err = sing_hysteria2.New(t.ts, t.ListenConfig(), tunnel, t.Additions()...)
+	impl := "apernet/hysteria"
+	if ok, why := useOriginalHysteria2(t.ts); ok {
+		t.l, err = hysteria2orig.New(t.ts, t.ListenConfig(), tunnel, t.Additions()...)
+	} else {
+		impl = "sing-quic (" + why + ")"
+		t.l, err = sing_hysteria2.New(t.ts, t.ListenConfig(), tunnel, t.Additions()...)
+	}
 	if err != nil {
 		return err
 	}
-	log.Infoln("Hysteria2[%s] proxy listening at: %s", t.Name(), t.Address())
+	log.Infoln("Hysteria2[%s] proxy listening at: %s, server %s", t.Name(), t.Address(), impl)
 	return nil
 }
 
