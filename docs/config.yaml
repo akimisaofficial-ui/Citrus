@@ -2675,6 +2675,9 @@ listeners:
     # 下面两项为mTLS配置项，如果client-auth-type设置为 "verify-if-given" 或 "require-and-verify" 则client-auth-cert必须不为空
     # client-auth-type: "" # 可选值：""、"request"、"require-any"、"verify-if-given"、"require-and-verify"
     # client-auth-cert: string # 证书 PEM 格式，或者 证书的路径
+    # 仅对列出的 SNI 返回证书（certificate 模式）；无 SNI（直连 IP）或其他 SNI 的握手以 alert 结束，不发送证书。留空则不限制
+    # 支持精确域名和首段通配 "*.example.com"，忽略大小写和末尾的点
+    # server-names: [node.example.com]
     # 如果填写则开启ech（可由 citrus generate ech-keypair <明文域名> 生成）
     # ech-key: |
     #   -----BEGIN ECH KEYS-----
@@ -2762,6 +2765,9 @@ listeners:
     # 下面两项为mTLS配置项，如果client-auth-type设置为 "verify-if-given" 或 "require-and-verify" 则client-auth-cert必须不为空
     # client-auth-type: "" # 可选值：""、"request"、"require-any"、"verify-if-given"、"require-and-verify"
     # client-auth-cert: string # 证书 PEM 格式，或者 证书的路径
+    # 仅对列出的 SNI 返回证书（certificate 模式）；无 SNI（直连 IP）或其他 SNI 的握手以 alert 结束，不发送证书。留空则不限制
+    # 支持精确域名和首段通配 "*.example.com"，忽略大小写和末尾的点
+    # server-names: [node.example.com]
     # 如果填写则开启ech（可由 citrus generate ech-keypair <明文域名> 生成）
     # ech-key: |
     #   -----BEGIN ECH KEYS-----
@@ -2875,6 +2881,9 @@ listeners:
     # 下面两项为mTLS配置项，如果client-auth-type设置为 "verify-if-given" 或 "require-and-verify" 则client-auth-cert必须不为空
     # client-auth-type: "" # 可选值：""、"request"、"require-any"、"verify-if-given"、"require-and-verify"
     # client-auth-cert: string # 证书 PEM 格式，或者 证书的路径
+    # 仅对列出的 SNI 返回证书（certificate 模式）；无 SNI（直连 IP）或其他 SNI 的握手以 alert 结束，不发送证书。留空则不限制
+    # 支持精确域名和首段通配 "*.example.com"，忽略大小写和末尾的点
+    # server-names: [node.example.com]
     # 如果填写则开启ech（可由 citrus generate ech-keypair <明文域名> 生成）
     # ech-key: |
     #   -----BEGIN ECH KEYS-----

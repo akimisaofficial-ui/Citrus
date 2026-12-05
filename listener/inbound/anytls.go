@@ -17,6 +17,7 @@ type AnyTLSOption struct {
 	ClientAuthType string            `inbound:"client-auth-type,omitempty"`
 	ClientAuthCert string            `inbound:"client-auth-cert,omitempty"`
 	EchKey         string            `inbound:"ech-key,omitempty"`
+	ServerNames    []string          `inbound:"server-names,omitempty"`
 	ShadowTLS      ShadowTLS         `inbound:"shadow-tls,omitempty"`
 	ResTLS         ResTLS            `inbound:"res-tls,omitempty"`
 	JLSConfig      JLSConfig         `inbound:"jls-config,omitempty"`
@@ -52,6 +53,7 @@ func NewAnyTLS(options *AnyTLSOption) (*AnyTLS, error) {
 			ClientAuthType: options.ClientAuthType,
 			ClientAuthCert: options.ClientAuthCert,
 			EchKey:         options.EchKey,
+			ServerNames:    options.ServerNames,
 			ShadowTLS:      options.ShadowTLS.Build(),
 			ResTLS:         options.ResTLS.Build(),
 			JLSConfig:      options.JLSConfig.Build(),
