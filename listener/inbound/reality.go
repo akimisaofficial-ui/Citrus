@@ -9,6 +9,7 @@ type RealityConfig struct {
 	ServerNames       []string `inbound:"server-names"`
 	MaxTimeDifference int      `inbound:"max-time-difference,omitempty"`
 	Proxy             string   `inbound:"proxy,omitempty"`
+	PublicDest        bool     `inbound:"public-dest,omitempty"`
 
 	Mldsa65Seed           string `inbound:"mldsa65-seed,omitempty"`
 	RequireX25519MLKEM768 bool   `inbound:"require-x25519mlkem768,omitempty"`
@@ -33,6 +34,7 @@ func (c RealityConfig) Build() reality.Config {
 		ServerNames:       c.ServerNames,
 		MaxTimeDifference: c.MaxTimeDifference,
 		Proxy:             c.Proxy,
+		PublicDest:        c.PublicDest,
 
 		Mldsa65Seed:           c.Mldsa65Seed,
 		RequireX25519MLKEM768: c.RequireX25519MLKEM768,

@@ -13,6 +13,7 @@ type AnyTLSServer struct {
 	ClientAuthType string            `yaml:"client-auth-type" json:"client-auth-type,omitempty"`
 	ClientAuthCert string            `yaml:"client-auth-cert" json:"client-auth-cert,omitempty"`
 	EchKey         string            `yaml:"ech-key" json:"ech-key,omitempty"`
+	ServerNames    []string          `yaml:"server-names" json:"server-names,omitempty"`
 	ShadowTLS      ShadowTLS         `yaml:"shadow-tls" json:"shadow-tls,omitempty"`
 	ResTLS         ResTLS            `yaml:"res-tls" json:"res-tls,omitempty"`
 	JLSConfig      JLSConfig         `yaml:"jls-config" json:"jls-config,omitempty"`

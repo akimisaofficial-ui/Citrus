@@ -80,6 +80,7 @@ Details are on the [Controller security](/Citrus/en/start/controller/) page.
 - **`http(s)://` and `socks5://` links** no longer turn on `skip-cert-verify` by themselves; only when the link has `skip-cert-verify`, `allowInsecure` or `insecure` set to 1 or true.
 - **`tcp-concurrent`** dials at most 8 addresses per connection and 4 at once, and cancels the losing attempts.
 - **DIRECT** connects to the address the IP rules checked instead of resolving the name again.
+- **`fragment-opts`** on VLESS, Trojan and AnyTLS cuts the ClientHello, where mihomo skips the key. `packets` other than `tlshello`, a bad value, a proxy without `tls` or with shadow-tls, restls or jls are config errors; see [Splitting the ClientHello](/Citrus/en/start/fragment/).
 
 ## Core updates
 

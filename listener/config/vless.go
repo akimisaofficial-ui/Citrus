@@ -32,6 +32,7 @@ type VlessServer struct {
 	ClientAuthType     string
 	ClientAuthCert     string
 	EchKey             string
+	ServerNames        []string // certificate mode: the SNIs served, others and none end in an alert (empty: all)
 	AllowInsecure      bool
 	TrustedProxyHeader string
 	TrustedProxies     []string

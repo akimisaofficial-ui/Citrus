@@ -61,6 +61,11 @@ func New(config LC.AnyTLSServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
 		tlsConfig.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			return certLoader()
 		}
+		// server-names: only the listed SNIs get the certificate, a bare IP or another name an alert
+		tlsConfig.GetCertificate, err = ca.RestrictServerNames(config.ServerNames, tlsConfig.GetCertificate)
+		if err != nil {
+			return nil, err
+		}
 
 		if config.EchKey != "" {
 			err = ech.LoadECHKey(config.EchKey, tlsConfig)
@@ -84,6 +89,9 @@ func New(config LC.AnyTLSServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
 	}
 	if tlsConfig.ClientAuth != tls.NoClientCert && tlsConfig.GetCertificate == nil {
 		return nil, errors.New("client-auth requires certificate")
+	}
+	if len(config.ServerNames) > 0 && tlsConfig.GetCertificate == nil {
+		return nil, errors.New("server-names requires certificate")
 	}
 	securityModes := make([]string, 0, 4)
 	if tlsConfig.GetCertificate != nil {

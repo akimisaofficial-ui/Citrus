@@ -80,6 +80,7 @@ type VlessOption struct {
 	RestlsOpts        RestlsOptions     `proxy:"restls-opts,omitempty"`
 	JLSOpts           JLSOptions        `proxy:"jls-opts,omitempty"`
 	RealityOpts       RealityOptions    `proxy:"reality-opts,omitempty"`
+	FragmentOpts      FragmentOption    `proxy:"fragment-opts,omitempty"`
 	HTTPOpts          HTTPOptions       `proxy:"http-opts,omitempty"`
 	HTTP2Opts         HTTP2Options      `proxy:"h2-opts,omitempty"`
 	GrpcOpts          GrpcOptions       `proxy:"grpc-opts,omitempty"`
@@ -628,6 +629,10 @@ func NewVless(option VlessOption) (*Vless, error) {
 	}
 	if securityMode != "" && !option.TLS {
 		return nil, fmt.Errorf("%s requires TLS", securityMode)
+	}
+	plugin := v.shadowTLSConfig != nil || v.restlsConfig != nil || v.jlsConfig != nil
+	if v.dialer, err = fragmentDialerOf(option.Name, option.FragmentOpts, option.BasicOption, v.dialer, option.TLS, plugin); err != nil {
+		return nil, err
 	}
 
 	switch option.Network {

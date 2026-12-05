@@ -130,12 +130,24 @@ func TestMihomoClientCitrusServer(t *testing.T) {
 		{name: "vless-vision-tls",
 			server: merge(obj{"type": "vless", "users": vlessUsers("xtls-rprx-vision")}, tls),
 			client: vlessTLSClient("tcp", obj{"flow": "xtls-rprx-vision", "client-fingerprint": "chrome"}), udp: true},
+		// a listener that offers h2 for its fallback: the client negotiates h2 and speaks VLESS
+		{name: "vless-tls-fallbacks-h2",
+			server: merge(obj{"type": "vless", "users": vlessUsers(""), "fallbacks": h2Fallbacks()}, tls),
+			client: vlessTLSClient("tcp", obj{"alpn": []string{"h2", "http/1.1"}}), udp: true},
+		{name: "vless-vision-tls-fallbacks-h2",
+			server: merge(obj{"type": "vless", "users": vlessUsers("xtls-rprx-vision"), "fallbacks": h2Fallbacks()}, tls),
+			client: vlessTLSClient("tcp", obj{"flow": "xtls-rprx-vision", "client-fingerprint": "chrome"}), udp: true},
 
 		// --- Trojan ---
 		{name: "trojan-tls",
 			server: merge(obj{"type": "trojan", "users": []obj{{"username": "alice", "password": pwA}, {"username": "bob", "password": pwB}}}, tls),
 			client: merge(obj{"type": "trojan", "password": pwA, "sni": realitySNI, "udp": true}, clientTLS),
 			udp:    true, user: "alice", decoy: "bob"},
+		// the Trojan client offers h2 and http/1.1 by default
+		{name: "trojan-tls-fallbacks-h2",
+			server: merge(obj{"type": "trojan", "users": []obj{{"username": "alice", "password": pwA}}, "fallbacks": h2Fallbacks()}, tls),
+			client: merge(obj{"type": "trojan", "password": pwA, "sni": realitySNI, "udp": true, "client-fingerprint": "chrome"}, clientTLS),
+			udp:    true},
 
 		// --- Shadowsocks 2022 ---
 		{name: "ss2022-single-user",
@@ -286,6 +298,13 @@ func startMihomo(t *testing.T, cfg obj, port int) {
 func logHas(path, s string) bool {
 	b, err := os.ReadFile(path)
 	return err == nil && strings.Contains(string(b), s)
+}
+
+// h2Fallbacks are the fallbacks of a VLESS or Trojan listener that shares its
+// port with a site: with one for h2 the listener offers h2 and http/1.1, and
+// a proxy client that negotiates h2 must still be served as a proxy client.
+func h2Fallbacks() []obj {
+	return []obj{{"alpn": "h2", "dest": echoAddr}, {"dest": echoAddr}}
 }
 
 func merge(maps ...obj) obj {
