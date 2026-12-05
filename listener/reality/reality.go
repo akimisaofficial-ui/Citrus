@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"runtime/debug"
 	"time"
 
@@ -31,6 +32,13 @@ type Config struct {
 	ServerNames       []string
 	MaxTimeDifference int // milliseconds, like Xray's maxTimeDiff
 	Proxy             string
+	// PublicDest says that Dest is a host on the public internet. Its name is then
+	// looked up for every dial, addresses of this host and of local networks are
+	// dropped, and the address that passed is dialed instead of the name: a name
+	// that starts to resolve inside (DNS rebinding) does not lead probes there.
+	// A Dest that is local on purpose (localhost, a loopback or private address)
+	// is a config error with it.
+	PublicDest bool
 
 	// Mldsa65Seed is Xray's mldsa65Seed: the base64url (unpadded) encoded 32-byte ML-DSA-65 seed.
 	// The server then signs its temporary certificate, which clients with the matching
@@ -45,6 +53,10 @@ type Config struct {
 
 	LimitFallbackUpload   LimitFallback
 	LimitFallbackDownload LimitFallback
+
+	// lookupIP resolves the host of Dest under PublicDest; nil means the
+	// resolver of the core. Tests replace it.
+	lookupIP func(ctx context.Context, host string) ([]netip.Addr, error)
 }
 
 func (c Config) Build(tunnel C.Tunnel) (*Builder, error) {
@@ -108,7 +120,20 @@ func (c Config) Build(tunnel C.Tunnel) (*Builder, error) {
 		realityConfig.ShortIds[shortID] = true
 	}
 
+	if c.PublicDest {
+		if err = checkPublicDest(c.Dest); err != nil {
+			return nil, fmt.Errorf("public-dest: %w", err)
+		}
+	}
 	realityConfig.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if c.PublicDest {
+			publicAddress, err := c.resolvePublicDest(ctx, address)
+			if err != nil {
+				log.Debugln("[REALITY] dest %s is not dialed, public-dest: %v", address, err)
+				return nil, fmt.Errorf("public-dest %s: %w", address, err)
+			}
+			address = publicAddress
+		}
 		return inner.HandleTcp(tunnel, address, c.Proxy)
 	}
 
