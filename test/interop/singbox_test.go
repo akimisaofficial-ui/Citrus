@@ -130,12 +130,25 @@ func TestSingboxClientCitrusServer(t *testing.T) {
 			server: merge(obj{"type": "vless", "users": vlessUsers("xtls-rprx-vision")}, tls),
 			client: obj{"type": "vless", "uuid": idA, "flow": "xtls-rprx-vision", "tls": clientTLS(chrome)},
 			udp:    true},
+		// a listener that offers h2 for its fallback: the client negotiates h2 and speaks VLESS
+		{name: "vless-tls-fallbacks-h2",
+			server: merge(obj{"type": "vless", "users": vlessUsers(""), "fallbacks": h2Fallbacks()}, tls),
+			client: obj{"type": "vless", "uuid": idA, "tls": clientTLS(obj{"alpn": []string{"h2", "http/1.1"}})},
+			udp:    true},
+		{name: "vless-vision-tls-fallbacks-h2",
+			server: merge(obj{"type": "vless", "users": vlessUsers("xtls-rprx-vision"), "fallbacks": h2Fallbacks()}, tls),
+			client: obj{"type": "vless", "uuid": idA, "flow": "xtls-rprx-vision", "tls": clientTLS(chrome)},
+			udp:    true},
 
 		// --- Trojan ---
 		{name: "trojan-tls",
 			server: merge(obj{"type": "trojan", "users": []obj{{"username": "alice", "password": pwA}, {"username": "bob", "password": pwB}}}, tls),
 			client: obj{"type": "trojan", "password": pwA, "tls": clientTLS(nil)},
 			udp:    true, user: "alice", decoy: "bob"},
+		{name: "trojan-tls-fallbacks-h2",
+			server: merge(obj{"type": "trojan", "users": []obj{{"username": "alice", "password": pwA}}, "fallbacks": h2Fallbacks()}, tls),
+			client: obj{"type": "trojan", "password": pwA, "tls": clientTLS(merge(obj{"alpn": []string{"h2", "http/1.1"}}, chrome))},
+			udp:    true},
 
 		// --- Shadowsocks 2022 ---
 		{name: "ss2022-single-user",

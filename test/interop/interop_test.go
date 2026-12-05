@@ -436,3 +436,56 @@ func TestXrayClientCitrusServerGRPC(t *testing.T) {
 	}, cp)
 	checkTraffic(t, cp)
 }
+
+// --- 6. Fallbacks that take h2 (vless and trojan over TLS): Xray client -> Citrus server ---
+
+// With a fallback for h2 the listener offers h2 and http/1.1. Xray with a
+// browser fingerprint and alpn negotiates h2 and then speaks VLESS or Trojan,
+// which the listener must serve as its own and not send to the fallback.
+func TestXrayClientCitrusServerFallbacksH2(t *testing.T) {
+	needXray(t)
+	id, password := genUUID(t), token()
+	tlsSettings := obj{
+		"serverName": realitySNI, "pinnedPeerCertSha256": tlsCertSHA256,
+		"alpn": []string{"h2", "http/1.1"}, "fingerprint": "chrome",
+	}
+	vless := func(flow string) (listener obj, outbound func(sport int) obj) {
+		listener = obj{"type": "vless", "users": []obj{{"username": "u", "uuid": id, "flow": flow}}}
+		return listener, func(sport int) obj {
+			return obj{"protocol": "vless", "settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
+				"users": []obj{{"id": id, "encryption": "none", "flow": flow}}}}}}
+		}
+	}
+	trojan := func() (listener obj, outbound func(sport int) obj) {
+		listener = obj{"type": "trojan", "users": []obj{{"username": "u", "password": password}}}
+		return listener, func(sport int) obj {
+			return obj{"protocol": "trojan", "settings": obj{"servers": []obj{{"address": "127.0.0.1", "port": sport,
+				"password": password}}}}
+		}
+	}
+	for name, c := range map[string]func() (obj, func(int) obj){
+		"vless":        func() (obj, func(int) obj) { return vless("") },
+		"vless-vision": func() (obj, func(int) obj) { return vless("xtls-rprx-vision") },
+		"trojan":       trojan,
+	} {
+		t.Run(name, func(t *testing.T) {
+			listener, outbound := c()
+			sport := freePort(t)
+			startCitrus(t, "citrus-server", citrusServer(merge(obj{
+				"name": name + "-fallbacks-h2", "listen": "127.0.0.1", "port": sport,
+				"certificate": string(tlsCertPEM), "private-key": string(tlsKeyPEM),
+				"fallbacks": h2Fallbacks(),
+			}, listener)), sport)
+
+			cp := freePort(t)
+			startXray(t, "xray-client", obj{
+				"log":      xrayLog(),
+				"inbounds": []obj{xraySocksIn(cp)},
+				"outbounds": []obj{merge(outbound(sport), obj{
+					"streamSettings": obj{"network": "raw", "security": "tls", "tlsSettings": tlsSettings},
+				})},
+			}, cp)
+			checkTraffic(t, cp)
+		})
+	}
+}
