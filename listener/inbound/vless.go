@@ -29,6 +29,7 @@ type VlessOption struct {
 	ClientAuthType     string        `inbound:"client-auth-type,omitempty"`
 	ClientAuthCert     string        `inbound:"client-auth-cert,omitempty"`
 	EchKey             string        `inbound:"ech-key,omitempty"`
+	ServerNames        []string      `inbound:"server-names,omitempty"`
 	AllowInsecure      bool          `inbound:"allow-insecure,omitempty"`
 	TrustedProxyHeader string        `inbound:"trusted-proxy-header,omitempty"`
 	TrustedProxies     []string      `inbound:"trusted-proxies,omitempty"`
@@ -147,6 +148,7 @@ func NewVless(options *VlessOption) (*Vless, error) {
 			ClientAuthType:     options.ClientAuthType,
 			ClientAuthCert:     options.ClientAuthCert,
 			EchKey:             options.EchKey,
+			ServerNames:        options.ServerNames,
 			AllowInsecure:      options.AllowInsecure,
 			TrustedProxyHeader: options.TrustedProxyHeader,
 			TrustedProxies:     options.TrustedProxies,
