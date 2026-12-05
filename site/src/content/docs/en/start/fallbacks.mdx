@@ -51,6 +51,27 @@ The order of the list does not matter. The fallback is chosen as in Xray: first 
 
 With an `alpn` in any fallback, the TLS layer offers the listed values and `http/1.1`. Without one, no ALPN is negotiated, as before. A client that offers only ALPNs outside that list fails the handshake. A client that offers `http/1.1` or no ALPN at all connects. The Trojan default `h2, http/1.1` also works.
 
+## ALPN and h2
+
+A VLESS, Trojan or AnyTLS listener on plain TCP with a certificate negotiates no ALPN: nothing on such a port answers HTTP/2. A scanner that looks at ALPN sees a port without `h2`. If `h2` were offered and not served, the listener's own clients would keep working, and a scanner with a real HTTP/2 request would get a closed connection. That stands out more than a port without ALPN, so `h2` is offered only together with a fallback that takes it:
+
+```yaml
+    fallbacks:
+      - alpn: h2
+        dest: /run/nginx/h2.sock   # the site in HTTP/2 without TLS
+      - dest: 8080                 # HTTP/1.1 and everything else
+```
+
+With this list the listener offers `h2` and `http/1.1`. A connection that negotiated `h2` and is not VLESS or Trojan goes to `dest` and gets the site's answer in HTTP/2. The listener takes TLS off, so `dest` has to accept HTTP/2 without TLS (prior knowledge): in nginx that is a `listen` with `http2 on`.
+
+The listener's own clients work with any ALPN: `h2` from a uTLS fingerprint (`client-fingerprint`), `alpn` in the client config, the Trojan default `h2, http/1.1`, or none. The listener tells whose stream it is by its first bytes, and the negotiated ALPN has no part in that.
+
+Where `h2` does not appear:
+
+- **AnyTLS.** It has no `fallbacks` and negotiates no ALPN. An AnyTLS header starts with the 32 bytes of the password hash, and its first byte does not tell it from another stream, as it does for VLESS (version 0) or Trojan (hex). A short request from someone else would have to be held until the handshake deadline, and deciding by a matching start of the hash is not an option: the hash could then be found byte by byte. For a port that serves a site in `h2`, use VLESS or Trojan with `fallbacks`.
+- **WebSocket (`ws-path`).** The listener offers `http/1.1` alone: its HTTP server speaks HTTP/1.1, and a client that picked `h2` could not make the Upgrade.
+- **gRPC and XHTTP** offer `h2` themselves, their HTTP server serves it.
+
 ## Destination
 
 - `dest`: `8080` (a port on 127.0.0.1), `host:port`, or a unix socket: `/run/web.sock`, `@name` (abstract, Linux), or `unix:C:\web.sock`.
