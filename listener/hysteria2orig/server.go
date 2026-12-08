@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/adapter/inbound"
+	"github.com/metacubex/mihomo/common/net/fanin"
 	"github.com/metacubex/mihomo/common/sockopt"
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/authevent"
@@ -116,15 +117,18 @@ func New(config LC.Hysteria2Server, lc C.InboundListenConfig, tunnel C.Tunnel, a
 	}
 
 	l := &Listener{config: config}
-	for _, addr := range strings.Split(config.Listen, ",") {
-		ul, err := lc.ListenPacket(context.Background(), "udp", addr)
-		if err != nil {
-			_ = l.Close()
-			return nil, err
-		}
-		if err := sockopt.UDPReuseaddr(ul); err != nil {
+	// One server per host, as Citrus's sing-quic listener does since beta.4: the ports of a
+	// range share it through a fan-in conn, so a client that hops ports keeps its connection
+	// (the original server handles the client's new address as QUIC connection migration).
+	uls, err := fanin.Listen(context.Background(), lc, config.Listen, func(pc net.PacketConn) {
+		if err := sockopt.UDPReuseaddr(pc); err != nil {
 			log.Warnln("Failed to Reuse UDP Address: %s", err)
 		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	for i, ul := range uls {
 		local := ul.LocalAddr()
 		conn := ul
 		switch config.Obfs {
@@ -138,7 +142,9 @@ func New(config LC.Hysteria2Server, lc C.InboundListenConfig, tunnel C.Tunnel, a
 			})
 		}
 		if err != nil {
-			_ = ul.Close()
+			for _, rest := range uls[i:] {
+				_ = rest.Close()
+			}
 			_ = l.Close()
 			return nil, err
 		}
@@ -164,6 +170,9 @@ func New(config LC.Hysteria2Server, lc C.InboundListenConfig, tunnel C.Tunnel, a
 		}
 		srv, err := hyserver.NewServer(hc) // closes conn on an error
 		if err != nil {
+			for _, rest := range uls[i+1:] {
+				_ = rest.Close()
+			}
 			_ = l.Close()
 			return nil, err
 		}
