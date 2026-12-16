@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/Nemu-x/desync v0.2.1-0.20261029232908-673cbefddb80
-	github.com/apernet/hysteria/core/v2 v2.14.0
+	github.com/apernet/hysteria/core/v2 v2.14.1
 	github.com/bahlo/generic-list-go v0.2.0
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/easytier/easytier/easytier-go v0.0.0-20261111015056-2abb1676b475
@@ -73,7 +73,7 @@ require (
 	github.com/miekg/dns v1.1.63
 	github.com/oschwald/maxminddb-golang v1.12.0
 	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
-	golang.org/x/exp v0.0.0-20240904232852-e7e105dedf7e
+	golang.org/x/exp v0.0.0-20250711185948-6ae5c78190dc
 	golang.org/x/net v0.62.0
 	golang.org/x/sync v0.24.0
 	golang.org/x/sys v0.49.0
