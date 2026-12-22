@@ -39,6 +39,7 @@ func TestCitrusClientXrayServerReality(t *testing.T) {
 			mp := freePort(t)
 			startCitrus(t, "citrus-client", citrusClient(mp, client(fp, pq.verify)), mp)
 			checkTraffic(t, mp)
+			checkVisionBulk(t, mp)
 		})
 	}
 	t.Run("wrong-mldsa65-verify", func(t *testing.T) {
@@ -71,8 +72,8 @@ func TestXrayClientCitrusServerReality(t *testing.T) {
 			"inbounds": []obj{xraySocksIn(port)},
 			"outbounds": []obj{{
 				"protocol": "vless",
-				"settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-					"users": []obj{{"id": id, "encryption": "none", "flow": "xtls-rprx-vision"}}}}},
+				"settings": obj{"address": "127.0.0.1", "port": sport,
+					"id": id, "encryption": "none", "flow": "xtls-rprx-vision"},
 				"streamSettings": obj{"network": "raw", "security": "reality", "realitySettings": obj{
 					"fingerprint": fp, "serverName": realitySNI, "password": keys.pub,
 					"shortId": shortID, "mldsa65Verify": verify,
@@ -85,6 +86,7 @@ func TestXrayClientCitrusServerReality(t *testing.T) {
 			cp := freePort(t)
 			startXray(t, "xray-client", client(cp, fp, pq.verify), cp)
 			checkTraffic(t, cp)
+			checkVisionBulk(t, cp)
 		})
 	}
 	t.Run("wrong-mldsa65-verify", func(t *testing.T) {
@@ -166,8 +168,8 @@ func TestXrayClientCitrusServerXHTTP(t *testing.T) {
 			"inbounds": []obj{xraySocksIn(cp)},
 			"outbounds": []obj{{
 				"protocol": "vless",
-				"settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-					"users": []obj{{"id": id, "encryption": "none"}}}}},
+				"settings": obj{"address": "127.0.0.1", "port": sport,
+					"id": id, "encryption": "none"},
 				"streamSettings": obj{
 					"network": "xhttp",
 					"xhttpSettings": obj{
@@ -260,8 +262,8 @@ func TestXrayClientCitrusServerXHTTPH3(t *testing.T) {
 				"inbounds": []obj{xraySocksIn(cp)},
 				"outbounds": []obj{{
 					"protocol": "vless",
-					"settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-						"users": []obj{{"id": id, "encryption": "none"}}}}},
+					"settings": obj{"address": "127.0.0.1", "port": sport,
+						"id": id, "encryption": "none"},
 					"streamSettings": obj{
 						"network":       "xhttp",
 						"xhttpSettings": c.settings,
@@ -304,8 +306,8 @@ func TestXrayClientCitrusServerECH(t *testing.T) {
 			"inbounds": []obj{xraySocksIn(port)},
 			"outbounds": []obj{{
 				"protocol": "vless",
-				"settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-					"users": []obj{{"id": id, "encryption": "none"}}}}},
+				"settings": obj{"address": "127.0.0.1", "port": sport,
+					"id": id, "encryption": "none"},
 				"streamSettings": obj{"network": "raw", "security": "tls", "tlsSettings": obj{
 					"serverName": realitySNI, "pinnedPeerCertSha256": tlsCertSHA256,
 					"echConfigList": configList,
@@ -421,8 +423,8 @@ func TestXrayClientCitrusServerGRPC(t *testing.T) {
 		"inbounds": []obj{xraySocksIn(cp)},
 		"outbounds": []obj{{
 			"protocol": "vless",
-			"settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-				"users": []obj{{"id": id, "encryption": "none"}}}}},
+			"settings": obj{"address": "127.0.0.1", "port": sport,
+				"id": id, "encryption": "none"},
 			"streamSettings": obj{
 				"network":      "grpc",
 				"grpcSettings": obj{"serviceName": "gs"},
@@ -452,15 +454,15 @@ func TestXrayClientCitrusServerFallbacksH2(t *testing.T) {
 	vless := func(flow string) (listener obj, outbound func(sport int) obj) {
 		listener = obj{"type": "vless", "users": []obj{{"username": "u", "uuid": id, "flow": flow}}}
 		return listener, func(sport int) obj {
-			return obj{"protocol": "vless", "settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport,
-				"users": []obj{{"id": id, "encryption": "none", "flow": flow}}}}}}
+			return obj{"protocol": "vless", "settings": obj{"address": "127.0.0.1", "port": sport,
+				"id": id, "encryption": "none", "flow": flow}}
 		}
 	}
 	trojan := func() (listener obj, outbound func(sport int) obj) {
 		listener = obj{"type": "trojan", "users": []obj{{"username": "u", "password": password}}}
 		return listener, func(sport int) obj {
-			return obj{"protocol": "trojan", "settings": obj{"servers": []obj{{"address": "127.0.0.1", "port": sport,
-				"password": password}}}}
+			return obj{"protocol": "trojan", "settings": obj{"address": "127.0.0.1", "port": sport,
+				"password": password}}
 		}
 	}
 	for name, c := range map[string]func() (obj, func(int) obj){

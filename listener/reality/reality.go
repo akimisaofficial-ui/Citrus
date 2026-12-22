@@ -62,6 +62,7 @@ type Config struct {
 func (c Config) Build(tunnel C.Tunnel) (*Builder, error) {
 	realityConfig := &utls.RealityConfig{}
 	realityConfig.SessionTicketsDisabled = true
+	realityConfig.DynamicRecordSizingDisabled = true // full-size records from the first one, like Xray v26.12.22
 	realityConfig.Type = "tcp"
 	realityConfig.Dest = c.Dest
 	realityConfig.Time = ntp.Now

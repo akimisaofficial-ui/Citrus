@@ -55,7 +55,8 @@ type Conn struct {
 	readLastCommand atomic.Uint32 // last padding command byte
 
 	writeFilterApplicationData bool
-	writeDirect                atomic.Bool // read by Close/Upstream from other goroutines
+	writeRecords               recordTracker // records of the inner TLS, while padding
+	writeDirect                atomic.Bool   // read by Close/Upstream from other goroutines
 	writeOnceUserUUID          []byte
 }
 
@@ -214,19 +215,32 @@ func (vc *Conn) WriteBuffer(buffer *buf.Buffer) (err error) {
 
 		vc.FilterTLS(buffer.Bytes())
 		isTLS, isTLS12orAbove, enableXTLS, packetsToFilter := vc.filterState()
-		buffers := vc.ReshapeBuffer(buffer)
+		// Records can span writes: the padding ends on the last record boundary in this
+		// write, and what is behind it (rest) goes after the switch.
+		recordEnd := vc.writeRecords.next(buffer.Bytes())
+		isComplete := isTLS && recordEnd > 0
+		var rest *buf.Buffer
+		var buffers []*buf.Buffer
+		if isComplete && recordEnd < buffer.Len() {
+			buffers = vc.splitBuffer(buffer, recordEnd)
+			rest = buffer
+		} else {
+			buffers = vc.ReshapeBuffer(buffer)
+		}
 		applyPadding := true
 		for i, buffer := range buffers {
 			command := commandPaddingContinue
 			if applyPadding {
-				if isTLS && buffer.Len() > 6 && bytes.Equal(tlsApplicationDataStart, buffer.To(3)) {
-					command = commandPaddingEnd
-					if enableXTLS {
-						command = commandPaddingDirect
-						vc.writeDirect.Store(true)
+				if isComplete {
+					if i == len(buffers)-1 {
+						command = commandPaddingEnd
+						if enableXTLS {
+							command = commandPaddingDirect
+							vc.writeDirect.Store(true)
+						}
+						vc.writeFilterApplicationData = false
+						applyPadding = false
 					}
-					vc.writeFilterApplicationData = false
-					applyPadding = false
 				} else if !isTLS12orAbove && packetsToFilter <= 1 {
 					command = commandPaddingEnd
 					vc.writeFilterApplicationData = false
@@ -238,6 +252,9 @@ func (vc *Conn) WriteBuffer(buffer *buf.Buffer) (err error) {
 			err = vc.ExtendedWriter.WriteBuffer(buffer)
 			if err != nil {
 				buf.ReleaseMulti(buffers[i:]) // release unwritten buffers
+				if rest != nil {
+					rest.Release()
+				}
 				return
 			}
 			if command == commandPaddingDirect {
@@ -245,6 +262,9 @@ func (vc *Conn) WriteBuffer(buffer *buf.Buffer) (err error) {
 				log.Debugln("XTLS Vision direct write start")
 				//time.Sleep(5 * time.Millisecond)
 			}
+		}
+		if rest != nil {
+			return vc.ExtendedWriter.WriteBuffer(rest) // after the switch, unpadded
 		}
 		return err
 	}

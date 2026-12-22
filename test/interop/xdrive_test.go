@@ -38,7 +38,7 @@ func TestXDriveInterop(t *testing.T) {
 						socks := xraySocksIn(clientPort)
 						socks["settings"] = obj{"udp": true}
 						startXray(t, "xray-client", obj{"log": xrayLog(), "inbounds": []obj{socks}, "outbounds": []obj{{
-							"protocol": "vless", "settings": obj{"vnext": []obj{{"address": "127.0.0.1", "port": sport, "users": []obj{{"id": id, "encryption": enc}}}}},
+							"protocol": "vless", "settings": obj{"address": "127.0.0.1", "port": sport, "id": id, "encryption": enc},
 							"streamSettings": obj{"network": "xdrive", "xdriveSettings": xrayOpts}, "mux": obj{"enabled": true, "concurrency": 8, "xudpConcurrency": 8, "xudpProxyUDP443": "allow"},
 						}}}, clientPort)
 					}

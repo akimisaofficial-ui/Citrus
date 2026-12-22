@@ -44,20 +44,28 @@ func ApplyPadding(buffer *buf.Buffer, command byte, userUUID *[]byte, paddingTLS
 	log.Debugln("XTLS Vision write padding: command=%d, payloadLen=%d, paddingLen=%d", command, contentLen, paddingLen)
 }
 
-const xrayBufSize = 8192
+const (
+	xrayBufSize  = 8192
+	reshapeLimit = xrayBufSize - PaddingHeaderLen
+)
+
+// reshapeCut is where to cut b, reshapeLimit bytes or longer.
+func reshapeCut(b []byte) int {
+	cutAt := bytes.LastIndex(b, tlsApplicationDataStart)
+	if cutAt < 21 || cutAt > reshapeLimit {
+		cutAt = xrayBufSize / 2
+	}
+	return cutAt
+}
 
 func (vc *Conn) ReshapeBuffer(buffer *buf.Buffer) []*buf.Buffer {
-	const bufferLimit = xrayBufSize - PaddingHeaderLen
-	if buffer.Len() < bufferLimit {
+	if buffer.Len() < reshapeLimit {
 		return []*buf.Buffer{buffer}
 	}
 	options := N.NewReadWaitOptions(nil, vc)
 	var buffers []*buf.Buffer
-	for buffer.Len() >= bufferLimit {
-		cutAt := bytes.LastIndex(buffer.Bytes(), tlsApplicationDataStart)
-		if cutAt < 21 || cutAt > bufferLimit {
-			cutAt = xrayBufSize / 2
-		}
+	for buffer.Len() >= reshapeLimit {
+		cutAt := reshapeCut(buffer.Bytes())
 		buffer2 := options.NewBuffer() // ensure the new buffer can send used in vc.WriteBuffer
 		buf.Must(buf.Error(buffer2.ReadFullFrom(buffer, cutAt)))
 		buffers = append(buffers, buffer2)

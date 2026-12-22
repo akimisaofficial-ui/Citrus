@@ -349,6 +349,14 @@ func BuildWebsocketHandshakeState(c *UConn, config *Config) error {
 	if !hasALPNExtension { // Append extension if doesn't exists
 		c.Extensions = append(c.Extensions, &utls.ALPNExtension{AlpnProtocols: []string{"http/1.1"}})
 	}
+	// Chrome offers ALPS only together with h2 (XTLS/Xray-core#7539)
+	c.Extensions = slices.DeleteFunc(c.Extensions, func(extension utls.TLSExtension) bool {
+		switch extension.(type) {
+		case *utls.ApplicationSettingsExtension, *utls.ApplicationSettingsExtensionNew:
+			return true
+		}
+		return false
+	})
 	// Rebuild the client hello
 	if err := c.BuildHandshakeState(); err != nil {
 		return err

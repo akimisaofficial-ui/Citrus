@@ -189,7 +189,7 @@ func TestParseRealityClientVersion(t *testing.T) {
 		want    [3]byte
 		ok      bool
 	}{
-		{RealityDefaultClientVersion, [3]byte{26, 11, 9}, true},
+		{RealityDefaultClientVersion, [3]byte{26, 12, 22}, true},
 		{"1.8.2", [3]byte{1, 8, 2}, true},
 		{"25.1", [3]byte{25, 1, 0}, true},
 		{"255.255.255", [3]byte{255, 255, 255}, true},

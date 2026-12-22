@@ -34,7 +34,7 @@ const RealityMaxShortIDLen = 8
 
 // RealityDefaultClientVersion is the Xray-core version a REALITY client reports to the server
 // by default, servers can reject clients outside their minClientVer..maxClientVer range.
-const RealityDefaultClientVersion = "26.11.9"
+const RealityDefaultClientVersion = "26.12.22"
 
 type RealityConfig struct {
 	PublicKey     *ecdh.PublicKey
@@ -84,6 +84,9 @@ func GetRealityConn(ctx context.Context, conn net.Conn, fingerprint UClientHello
 			InsecureSkipVerify:     true,
 			SessionTicketsDisabled: true,
 			VerifyConnection:       verifier.VerifyConnection,
+
+			// Chrome sends full-size records from the first one (XTLS/Xray-core#7661)
+			DynamicRecordSizingDisabled: true,
 		}
 
 		uConn, err := buildRealityUConn(conn, uConfig, fingerprint, realityConfig)

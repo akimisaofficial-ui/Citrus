@@ -44,7 +44,7 @@ func (c *CommonConn) retryHandshake(err error) error {
 	c.Client.RWLock.Lock()
 	// An older failed attempt must not invalidate a concurrently renewed key.
 	if bytes.HasPrefix(c.UnitedKey, c.Client.PfsKey) {
-		c.Client.Expire = time.Now()
+		c.Client.Expire = time.Now().Round(0)
 	}
 	c.Client.RWLock.Unlock()
 	return fmt.Errorf("%w: %w", ErrNewHandshakeNeeded, err)
