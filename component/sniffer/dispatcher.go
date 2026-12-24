@@ -10,14 +10,14 @@ import (
 	"net/netip"
 	"time"
 
-	E "github.com/metacubex/sing/common/exceptions"
-	"github.com/metacubex/sing/common/metadata"
-
 	"github.com/metacubex/mihomo/common/lru"
 	N "github.com/metacubex/mihomo/common/net"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/constant/sniffer"
 	"github.com/metacubex/mihomo/log"
+
+	E "github.com/metacubex/sing/common/exceptions"
+	"github.com/metacubex/sing/common/metadata"
 )
 
 var (
@@ -512,7 +512,7 @@ func (sd *Dispatcher) skipFailed(dst netip.AddrPort) bool {
 // that the destination is unsniffable (such as a server-first timeout or an
 // unrecognized payload). Connections that close or are canceled before sending
 // any bytes (e.g., speculative pre-connects) carry no protocol evidence and
-// must not poison skipList for a shared destination IP:port (mihomo #3550).
+// must not poison skipList for a shared destination IP:port.
 func shouldCacheSniffFailure(conn *N.BufferedConn, err error) bool {
 	if conn.Buffered() == 0 && (E.IsClosed(err) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, context.Canceled)) {
 		return false

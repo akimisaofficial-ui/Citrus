@@ -511,14 +511,17 @@ func handleUDPConn(packet C.PacketAdapter) {
 	}
 
 	key := packet.Key()
+	var session *udpSession
 	sender, loaded := natTable.GetOrCreate(key, func() C.PacketSender {
+		session = newUDPSession(metadata)
 		sender := newPacketSender()
 		if sniffingEnable && snifferDispatcher.Enable() {
-			return snifferDispatcher.UDPSniff(packet, sender, newProtocolVerdict())
+			return session.wrap(snifferDispatcher.UDPSniff(packet, sender, newProtocolVerdict()))
 		}
-		return sender
+		return session.wrap(sender)
 	})
 	if !loaded {
+		session.open()
 		dial := func() (C.PacketConn, C.WriteBackProxy, error) {
 			originMetadata := metadata  // save origin metadata
 			metadata = metadata.Clone() // don't modify PacketAdapter's metadata
@@ -558,18 +561,23 @@ func handleUDPConn(packet C.PacketAdapter) {
 			logMetadata(metadata, rule, rawPc)
 
 			pc := statistic.NewUDPTrackerAdmitted(rawPc, statistic.DefaultManager, metadata, rule, 0, 0, admission)
+			if !session.attach(pc, metadata) {
+				_ = pc.Close()
+				return nil, nil, errUDPSessionClosed
+			}
 
 			sender.AddMapping(originMetadata, dialMetadata)
 			oAddrPort := dialMetadata.AddrPort()
 			writeBackProxy := nat.NewWriteBackProxy(packet)
 
-			go handleUDPToLocal(writeBackProxy, pc, sender, key, oAddrPort)
+			go handleUDPToLocal(writeBackProxy, pc, sender, key, oAddrPort, session)
 			return pc, writeBackProxy, nil
 		}
 
 		go func() {
 			pc, proxy, err := dial()
 			if err != nil {
+				session.release()
 				sender.Close()
 				natTable.Delete(key)
 				return
@@ -861,6 +869,15 @@ func logMetadata(metadata *C.Metadata, rule C.Rule, remoteConn C.Connection) {
 }
 
 func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, error) {
+	proxy, rule, _, err := matchRoute(metadata, helper, "")
+	return proxy, rule, err
+}
+
+// matchRoute is the rule matching of match. With skip set, a rule whose proxy
+// chain goes through the proxy named skip is passed over as if that proxy were
+// on PASS, and reached tells whether such a rule matched before the route was
+// decided (profile.go).
+func matchRoute(metadata *C.Metadata, helper C.RuleMatchHelper, skip string) (C.Proxy, C.Rule, bool, error) {
 	// Take a snapshot and walk it unlocked. Rule matching may resolve the
 	// host, and with respect-rules the DNS dial calls back into match; a
 	// read lock held across that would wait behind any queued writer
@@ -871,6 +888,7 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
 	configMux.RUnlock()
 
 	var rematchChain []string
+	reached := false
 	for {
 		var rematchProxy C.Proxy
 		var rematchRule C.Rule
@@ -884,6 +902,10 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
 
 				// parse multi-layer nesting
 				for adapter := adapter; adapter != nil; adapter = adapter.Unwrap(metadata, false) {
+					if skip != "" && adapter.Name() == skip {
+						reached = true
+						continue GetRules
+					}
 					if adapter.Type() == C.Pass {
 						log.Debugln("%s match Pass rule", adapter.Name())
 						continue GetRules
@@ -901,13 +923,13 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
 					continue
 				}
 
-				return adapter, rule, nil
+				return adapter, rule, reached, nil
 			}
 		}
 		if rematchProxy != nil {
 			if slices.Contains(rematchChain, rematchProxy.Name()) {
 				log.Warnln("[Rule] rematch cycle detected on %s", rematchProxy.Name())
-				return rematchProxy, rematchRule, nil
+				return rematchProxy, rematchRule, reached, nil
 			}
 			rematchChain = append(rematchChain, rematchProxy.Name())
 			conn, err := rematchProxy.DialContext(context.Background(), metadata) // not a real connection, just for metadata update
@@ -916,12 +938,12 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
 			}
 			if err != nil {
 				log.Warnln("[Rule] rematch proxy %s failed to update metadata: %s", rematchProxy.Name(), err)
-				return rematchProxy, rematchRule, nil
+				return rematchProxy, rematchRule, reached, nil
 			}
 			log.Debugln("[Rule] rematch proxy %s update metadata to rematch-name=%q sub-rule=%q", rematchProxy.Name(), metadata.InName, metadata.SpecialRules)
 			continue
 		}
-		return curProxies["DIRECT"], nil, nil
+		return curProxies["DIRECT"], nil, reached, nil
 	}
 }
 
