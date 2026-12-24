@@ -172,7 +172,15 @@ func ParseListener(mapping map[string]any) (C.InboundListener, error) {
 		}
 		listener, err = IN.NewTrustTunnel(trusttunnelOption)
 	default:
-		return nil, fmt.Errorf("unsupport proxy type: %s", proxyType)
+		if !IN.IsExternal(proxyType) {
+			return nil, fmt.Errorf("unsupport proxy type: %s", proxyType)
+		}
+		externalOption := &IN.ExternalOption{}
+		err = decoder.Decode(mapping, externalOption)
+		if err != nil {
+			return nil, err
+		}
+		listener, err = IN.NewExternal(externalOption)
 	}
 	if err == nil {
 		// the listeners whose users the users API manages: before Listen
