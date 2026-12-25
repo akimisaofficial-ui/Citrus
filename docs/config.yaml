@@ -2834,9 +2834,12 @@ listeners:
       server-names:
         - test.com
       # max-time-difference: 60000 # 选填, 允许的客户端时间误差 (毫秒, 同 Xray 的 maxTimeDiff), 默认 0 不检查
-      # public-dest: true # 选填, 声明 dest 是公网主机, 也适用于其他入站的 reality-config。每次拨号前解析 dest, 丢弃回环、私有、链路本地、CGNAT、组播、未指定等非公网地址 (含 IPv4-mapped),
-      #                   # 并直接拨通过检查的 IP 而不是域名, 域名日后被解析到内网 (DNS rebinding) 时回落不会进入内网; 没有公网地址时该连接被拒绝
-      #                   # 注意: 开启后规则和 proxy 看到的是 IP 而不是域名; dest 为 localhost 或回环/私有 IP (例如回落到本机站点) 时不要开启, 否则配置报错
+      # public-dest: true # 选填, 声明 dest 是公网主机, 也适用于其他入站的 reality-config。每次拨号前解析 dest, 丢弃回环、私有、链路本地、CGNAT、组播、未指定等非公网地址 (含 IPv4-mapped)
+      #                   # 以及本机网卡当前的地址 (包括公网地址; 不受 egress-guard 的 allow-ips 影响), 只拨通过检查的 IP, 域名日后被解析到内网 (DNS rebinding) 时回落不会进入内网; 没有可用地址时该连接被拒绝
+      #                   # 有多个可用地址时依次尝试 (最多 4 个, IPv4/IPv6 交替), 前一个失败或 500 毫秒内未连上即尝试下一个
+      #                   # 域名规则匹配 dest 的域名, IP 规则匹配所拨的 IP; 经由远端代理 (规则或 proxy) 时发给代理的也是该 IP 而不是域名, 远端不会再次解析
+      #                   # 注意: 地址在本机检查, 云主机 1:1 NAT 的公网 IP 不在网卡上, 无法识别为本机
+      #                   # 注意: dest 为 localhost、回环/私有 IP (否则配置报错), 或指向本机的域名/公网 IP (否则连接被拒绝, 日志有警告) 时不要开启
       # 以下为选填, 与 Xray 服务端 (v26.9.8+) 的 REALITY 选项一致, 也适用于其他入站的 reality-config
       # mldsa65-seed: xxx # Xray 的 mldsa65Seed (可由 xray mldsa65 生成), 对临时证书做 ML-DSA-65 签名; 客户端的 mldsa65-verify (分享链接 pqv) 填对应公钥
       #                   # 注意: dest 的证书链需足够长 (约 3.5 KB 以上) 以容纳签名, 否则握手失败
