@@ -3,7 +3,7 @@ title: Журнал изменений
 description: Все влитые в Citrus pull request’ы по темам, со ссылками, и версии форков utls, tls и http.
 ---
 
-Всё, что влито в ветку `dev` с начала проекта (245 pull request’ов), по темам. Внутри темы — по номеру PR. Ссылки ведут на PR в [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged); там описано, что было не так, что поменялось и как проверяли.
+Всё, что влито в ветку `dev` с начала проекта (246 pull request’ов), по темам. Внутри темы — по номеру PR. Ссылки ведут на PR в [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged); там описано, что было не так, что поменялось и как проверяли.
 
 Первый бета-релиз [`v1.0.0-beta.1`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.1) собран из `dev` до [#112](https://github.com/getmikan/Citrus/pull/112). Второй, [`v1.0.0-beta.2`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.2), — из `dev` до [#133](https://github.com/getmikan/Citrus/pull/133). Третий, [`v1.0.0-beta.3`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.3), — из `dev` до [#198](https://github.com/getmikan/Citrus/pull/198). Четвёртый, [`v1.0.0-beta.4`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.4), — из `dev` до [#208](https://github.com/getmikan/Citrus/pull/208); его изменения — в первом разделе ниже.
 
@@ -54,6 +54,7 @@ description: Все влитые в Citrus pull request’ы по темам, с
 - [#256](https://github.com/getmikan/Citrus/pull/256) Открытая UDP-сессия TUN больше не держит контекст, с которым набиралась: при лимите в 4096 сессий живая куча меньше на 1,8 МиБ, пик памяти примерно на 5 МиБ.
 - [#257](https://github.com/getmikan/Citrus/pull/257) Тесты: выбор порта в тестах входящих обходит блок UDP-портов, занятый Windows.
 - [#258](https://github.com/getmikan/Citrus/pull/258) `main` влит обратно в `dev`, журнал изменений дополнен записями #249–#257.
+- [#259](https://github.com/getmikan/Citrus/pull/259) `finalmask` у VLESS и Trojan, исходящих и входящих: маски между TLS и сетью с параметрами `streamSettings.finalmask` из Xray. Для TCP: `fragment`, `header-custom`, `sudoku`. Для UDP, то есть XHTTP поверх HTTP/3: `noise`, `header-custom`, `sudoku`, `udphop`, `xdns`. Проверено с Xray v26.12.22 в обе стороны. Неизвестная маска или параметр — ошибка конфига, без ключа ничего не меняется. Перенесено из Sloth Clash и ClashFest, куда пришло из Prizrak-Core. См. [Finalmask](/Citrus/start/finalmask/).
 
 ## v1.0.0-beta.4
 
