@@ -3,7 +3,7 @@ title: Журнал изменений
 description: Все влитые в Citrus pull request’ы по темам, со ссылками, и версии форков utls, tls и http.
 ---
 
-Всё, что влито в ветку `dev` с начала проекта (245 pull request’ов), по темам. Внутри темы — по номеру PR. Ссылки ведут на PR в [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged); там описано, что было не так, что поменялось и как проверяли.
+Всё, что влито в ветку `dev` с начала проекта (252 pull request’ов), по темам. Внутри темы — по номеру PR. Ссылки ведут на PR в [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged); там описано, что было не так, что поменялось и как проверяли.
 
 Первый бета-релиз [`v1.0.0-beta.1`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.1) собран из `dev` до [#112](https://github.com/getmikan/Citrus/pull/112). Второй, [`v1.0.0-beta.2`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.2), — из `dev` до [#133](https://github.com/getmikan/Citrus/pull/133). Третий, [`v1.0.0-beta.3`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.3), — из `dev` до [#198](https://github.com/getmikan/Citrus/pull/198). Четвёртый, [`v1.0.0-beta.4`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.4), — из `dev` до [#208](https://github.com/getmikan/Citrus/pull/208); его изменения — в первом разделе ниже.
 
@@ -53,7 +53,14 @@ description: Все влитые в Citrus pull request’ы по темам, с
 - [#255](https://github.com/getmikan/Citrus/pull/255) Sudoku версии 2 поверх обычного HTTP (`httpmask`) больше не теряет соединения из-за секундного лимита для молчащих клиентов: клиент открывает соединение, только когда есть что отправить, а загруженный сервер перед обрывом ещё раз проверяет сокет. В стресс-тесте на загруженных раннерах CI сбойных прогонов стало 12 из 2000 вместо 107.
 - [#256](https://github.com/getmikan/Citrus/pull/256) Открытая UDP-сессия TUN больше не держит контекст, с которым набиралась: при лимите в 4096 сессий живая куча меньше на 1,8 МиБ, пик памяти примерно на 5 МиБ.
 - [#257](https://github.com/getmikan/Citrus/pull/257) Тесты: выбор порта в тестах входящих обходит блок UDP-портов, занятый Windows.
-- [#258](https://github.com/getmikan/Citrus/pull/258) `main` влит обратно в `dev`, журнал изменений дополнен записями #249–#257.
+- [#258](https://github.com/getmikan/Citrus/pull/258) `main` влит обратно в `dev`, журнал изменений дополнен записями #249–#265.
+- [#259](https://github.com/getmikan/Citrus/pull/259) CI: новые контрольные суммы архивов Go 1.26.12, которые MetaCubeX пересобрал 26 декабря. Все шесть сверены файл за файлом с официальным тегом и их патчем.
+- [#260](https://github.com/getmikan/Citrus/pull/260) Одновременные проверки одного прокси больше не роняют ядро на пустой истории задержек. Исправление взято из [Veles](https://github.com/Rerowros/veles).
+- [#261](https://github.com/getmikan/Citrus/pull/261) DNS: смена сети сбрасывает и соединения DoH, DoT и DoQ серверов из `nameserver-policy` и `proxy-server-nameserver-policy`. Раньше запросы висели на них до таймаута. DoT больше не оставляет соединение, запрос по которому начался до смены сети.
+- [#262](https://github.com/getmikan/Citrus/pull/262) Тесты: много одновременных загрузок одной сессии XHTTP и запись с обеих сторон во время закрытия соединения. Код не менялся.
+- [#263](https://github.com/getmikan/Citrus/pull/263) XHTTP `packet-up`: если отправка потерялась по дороге, соединение, которое ждёт ответа, закрывается после 30 секунд без данных. Раньше оно зависало навсегда.
+- [#264](https://github.com/getmikan/Citrus/pull/264) `GET /connections/failed` называет тот прокси группы `load-balance`, к которому подключались на самом деле. С `round-robin` назывался следующий.
+- [#265](https://github.com/getmikan/Citrus/pull/265) Шифрование VLESS с `0rtt`: срок билета считается по обычным часам, поэтому первые соединения после пробуждения устройства больше не обрываются из-за билета, который сервер уже удалил.
 
 ## v1.0.0-beta.4
 

@@ -3,7 +3,7 @@ title: Changelog
 description: Every pull request merged into Citrus, by area, with links, and the versions of the utls, tls and http forks.
 ---
 
-Everything merged into `dev` since the project started (245 pull requests), by area. Within an area the order is by PR number. Links go to the PRs in [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged), which describe what was wrong, what changed and how it was tested.
+Everything merged into `dev` since the project started (252 pull requests), by area. Within an area the order is by PR number. Links go to the PRs in [getmikan/Citrus](https://github.com/getmikan/Citrus/pulls?q=is%3Apr+is%3Amerged), which describe what was wrong, what changed and how it was tested.
 
 The first beta release, [`v1.0.0-beta.1`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.1), is built from `dev` up to [#112](https://github.com/getmikan/Citrus/pull/112). The second, [`v1.0.0-beta.2`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.2), is built from `dev` up to [#133](https://github.com/getmikan/Citrus/pull/133). The third, [`v1.0.0-beta.3`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.3), is built from `dev` up to [#198](https://github.com/getmikan/Citrus/pull/198). The fourth, [`v1.0.0-beta.4`](https://github.com/getmikan/Citrus/releases/tag/v1.0.0-beta.4), is built from `dev` up to [#208](https://github.com/getmikan/Citrus/pull/208); its changes are in the first section below.
 
@@ -53,7 +53,14 @@ What changes behaviour for existing configs is collected on [Migrating from miho
 - [#255](https://github.com/getmikan/Citrus/pull/255) Sudoku version 2 over plain HTTP (`httpmask`) no longer loses connections to the one-second limit for silent clients: the client opens a connection only when it has something to send, and a busy server looks at the socket once more before it hangs up. In a stress test on loaded CI runners broken runs went from 107 to 12 of 2000.
 - [#256](https://github.com/getmikan/Citrus/pull/256) An open TUN UDP session no longer holds the context it was dialed with: at the limit of 4096 sessions the live heap is 1.8 MiB smaller and the peak memory about 5 MiB smaller.
 - [#257](https://github.com/getmikan/Citrus/pull/257) Tests: the port picker of the inbound tests gets past a block of UDP ports reserved by Windows.
-- [#258](https://github.com/getmikan/Citrus/pull/258) `main` is merged back into `dev`, and the changelog covers #249 to #257.
+- [#258](https://github.com/getmikan/Citrus/pull/258) `main` is merged back into `dev`, and the changelog covers #249 to #265.
+- [#259](https://github.com/getmikan/Citrus/pull/259) CI: new checksums for the Go 1.26.12 archives that MetaCubeX rebuilt on 26 December. All six were compared file for file with the official tag plus their patch.
+- [#260](https://github.com/getmikan/Citrus/pull/260) Health checks of one proxy at the same time can no longer crash the core on an empty delay history. The fix comes from [Veles](https://github.com/Rerowros/veles).
+- [#261](https://github.com/getmikan/Citrus/pull/261) DNS: a network change also resets the DoH, DoT and DoQ connections of the servers in `nameserver-policy` and `proxy-server-nameserver-policy`. Queries used to hang on them until the timeout. DoT no longer keeps a connection whose query began before the change.
+- [#262](https://github.com/getmikan/Citrus/pull/262) Tests: many XHTTP downloads of one session at the same moment, and writes from both ends while the connection closes. The code did not change.
+- [#263](https://github.com/getmikan/Citrus/pull/263) XHTTP `packet-up`: when an upload is lost on the way, a connection that waits for the answer ends after 30 seconds without data. It used to hang for good.
+- [#264](https://github.com/getmikan/Citrus/pull/264) `GET /connections/failed` names the proxy of a `load-balance` group that was really dialed. With `round-robin` it named the next one.
+- [#265](https://github.com/getmikan/Citrus/pull/265) VLESS encryption with `0rtt`: the ticket ends by the time of day, so the first connections after a device wakes up no longer fail with a ticket the server has dropped.
 
 ## v1.0.0-beta.4
 
