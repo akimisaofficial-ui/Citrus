@@ -813,6 +813,7 @@ func dialTCPConn(parent context.Context, connCtx C.ConnContext, report func(err 
 							return
 						}
 					}
+					err = &C.ConnError{Chains: remoteConn.Chains(), ProviderChains: remoteConn.ProviderChains(), Err: err}
 					remoteConn = nil
 				}
 			}()
