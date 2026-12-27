@@ -54,7 +54,7 @@ description: Все влитые в Citrus pull request’ы по темам, с
 - [#256](https://github.com/getmikan/Citrus/pull/256) Открытая UDP-сессия TUN больше не держит контекст, с которым набиралась: при лимите в 4096 сессий живая куча меньше на 1,8 МиБ, пик памяти примерно на 5 МиБ.
 - [#257](https://github.com/getmikan/Citrus/pull/257) Тесты: выбор порта в тестах входящих обходит блок UDP-портов, занятый Windows.
 - [#258](https://github.com/getmikan/Citrus/pull/258) `main` влит обратно в `dev`, журнал изменений дополнен записями #249–#257.
-- [#259](https://github.com/getmikan/Citrus/pull/259) `finalmask` у VLESS и Trojan, исходящих и входящих: маски между TLS и сетью с параметрами `streamSettings.finalmask` из Xray. Для TCP: `fragment`, `header-custom`, `sudoku`. Для UDP, то есть XHTTP поверх HTTP/3: `noise`, `header-custom`, `sudoku`, `udphop`, `xdns`. Проверено с Xray v26.12.22 в обе стороны. Неизвестная маска или параметр — ошибка конфига, без ключа ничего не меняется. Перенесено из Sloth Clash и ClashFest, куда пришло из Prizrak-Core. См. [Finalmask](/Citrus/start/finalmask/).
+- [#266](https://github.com/getmikan/Citrus/pull/266) `finalmask` у VLESS и Trojan, исходящих и входящих: маски между TLS и сетью с параметрами `streamSettings.finalmask` из Xray. Для TCP: `fragment`, `header-custom`, `sudoku`. Для UDP, то есть XHTTP поверх HTTP/3: `noise`, `header-custom`, `sudoku`, `udphop`, `xdns`. Проверено с Xray v26.12.22 в обе стороны. Неизвестная маска или параметр — ошибка конфига, без ключа ничего не меняется. Перенесено из Sloth Clash и ClashFest, куда пришло из Prizrak-Core. См. [Finalmask](/Citrus/start/finalmask/).
 
 ## v1.0.0-beta.4
 

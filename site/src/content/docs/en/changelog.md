@@ -54,7 +54,7 @@ What changes behaviour for existing configs is collected on [Migrating from miho
 - [#256](https://github.com/getmikan/Citrus/pull/256) An open TUN UDP session no longer holds the context it was dialed with: at the limit of 4096 sessions the live heap is 1.8 MiB smaller and the peak memory about 5 MiB smaller.
 - [#257](https://github.com/getmikan/Citrus/pull/257) Tests: the port picker of the inbound tests gets past a block of UDP ports reserved by Windows.
 - [#258](https://github.com/getmikan/Citrus/pull/258) `main` is merged back into `dev`, and the changelog covers #249 to #257.
-- [#259](https://github.com/getmikan/Citrus/pull/259) `finalmask` on VLESS and Trojan, proxies and listeners: masks between TLS and the network with the options of Xray's `streamSettings.finalmask`. TCP: `fragment`, `header-custom`, `sudoku`. UDP, for XHTTP over HTTP/3: `noise`, `header-custom`, `sudoku`, `udphop`, `xdns`. Checked against Xray v26.12.22 in both directions. An unknown mask or option is a config error, and without the key nothing changes. Ported from Sloth Clash and ClashFest, where it came from Prizrak-Core. See [Finalmask](/Citrus/en/start/finalmask/).
+- [#266](https://github.com/getmikan/Citrus/pull/266) `finalmask` on VLESS and Trojan, proxies and listeners: masks between TLS and the network with the options of Xray's `streamSettings.finalmask`. TCP: `fragment`, `header-custom`, `sudoku`. UDP, for XHTTP over HTTP/3: `noise`, `header-custom`, `sudoku`, `udphop`, `xdns`. Checked against Xray v26.12.22 in both directions. An unknown mask or option is a config error, and without the key nothing changes. Ported from Sloth Clash and ClashFest, where it came from Prizrak-Core. See [Finalmask](/Citrus/en/start/finalmask/).
 
 ## v1.0.0-beta.4
 
