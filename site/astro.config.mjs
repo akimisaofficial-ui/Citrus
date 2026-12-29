@@ -13,7 +13,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Citrus',
-			description: 'Ядро VPN-сервиса Mikan: форк mihomo с совместимостью с Xray, пост-квантовым REALITY, учётом и лимитами пользователей, каскадами и метриками. GPL-3.0.',
+			description: 'Citrus\u00a0— ядро mikan, наш форк mihomo для VPN-серверов. Знает каждого пользователя, сам держит лимиты и понимает и Clash-, и Xray-приложения. GPL-3.0.',
 			logo: { src: './src/assets/logo.webp', alt: '' },
 			favicon: '/favicon.png',
 			defaultLocale: 'root',
@@ -64,7 +64,7 @@ export default defineConfig({
 				{
 					label: 'Начало',
 					translations: { en: 'Getting started' },
-					items: [{ slug: 'start/getting-started' }, { slug: 'start/server-profile' }, { slug: 'start/configuration' }, { slug: 'start/controller' }, { slug: 'start/chains' }, { slug: 'start/desync' }, { slug: 'start/fragment' }, { slug: 'start/user-stats' }, { slug: 'start/inbound-users' }, { slug: 'start/fallbacks' }, { slug: 'start/user-limits' }, { slug: 'start/grace-access' }, { slug: 'start/metrics' }, { slug: 'start/events' }],
+					items: [{ slug: 'start/getting-started' }, { slug: 'start/server-profile' }, { slug: 'start/configuration' }, { slug: 'start/controller' }, { slug: 'start/chains' }, { slug: 'start/desync' }, { slug: 'start/fragment' }, { slug: 'start/finalmask' }, { slug: 'start/user-stats' }, { slug: 'start/inbound-users' }, { slug: 'start/fallbacks' }, { slug: 'start/user-limits' }, { slug: 'start/grace-access' }, { slug: 'start/metrics' }, { slug: 'start/events' }],
 				},
 				{
 					label: 'Переход',

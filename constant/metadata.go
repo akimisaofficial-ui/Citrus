@@ -42,6 +42,7 @@ const (
 	MIERU
 	SUDOKU
 	TRUSTTUNNEL
+	NAIVE
 	SHADOWQUIC
 	INNER
 )
@@ -131,6 +132,8 @@ func (t Type) String() string {
 		return "Sudoku"
 	case TRUSTTUNNEL:
 		return "TrustTunnel"
+	case NAIVE:
+		return "Naive"
 	case SHADOWQUIC:
 		return "ShadowQuic"
 	case INNER:
@@ -179,6 +182,8 @@ func ParseType(t string) (*Type, error) {
 		res = SUDOKU
 	case "TRUSTTUNNEL":
 		res = TRUSTTUNNEL
+	case "NAIVE":
+		res = NAIVE
 	case "SHADOWQUIC":
 		res = SHADOWQUIC
 	case "INNER":
@@ -230,6 +235,13 @@ type Metadata struct {
 	// came from (component/egress); EgressGuardDefault leaves it to the
 	// global setting for the inbound type. (In the same padding as above.)
 	EgressGuard EgressGuard `json:"-"`
+	// DstIPPinned is set when the core itself validated DstIP and nothing else
+	// may be dialed: the tunnel then takes the destination as it is and does
+	// not look for a name of it.
+	// Host is empty, so a proxy is sent the address too; the name the address
+	// was resolved from is in SniffHost, for the domain rules. (In the same
+	// padding as above.)
+	DstIPPinned bool `json:"-"`
 
 	RawSrcAddr net.Addr `json:"-"`
 	RawDstAddr net.Addr `json:"-"`

@@ -108,18 +108,14 @@ func TestInboundSudoku_Entropy(t *testing.T) {
 }
 
 func TestInboundSudoku_Padding(t *testing.T) {
-	key := "test_key_padding"
-	paddingMin := 10
-	paddingMax := 100
+	key, paddingRate := "test_key_padding", 0.5
 	inboundOptions := inbound.SudokuOption{
-		Key:        key,
-		PaddingMin: &paddingMin,
-		PaddingMax: &paddingMax,
+		Key:         key,
+		PaddingRate: &paddingRate,
 	}
 	outboundOptions := outbound.SudokuOption{
-		Key:        key,
-		PaddingMin: &paddingMin,
-		PaddingMax: &paddingMax,
+		Key:         key,
+		PaddingRate: &paddingRate,
 	}
 	testInboundSudoku(t, inboundOptions, outboundOptions)
 

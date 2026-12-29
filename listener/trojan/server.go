@@ -28,6 +28,7 @@ import (
 	"github.com/metacubex/mihomo/listener/sing"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/ntp"
+	"github.com/metacubex/mihomo/transport/finalmask"
 	"github.com/metacubex/mihomo/transport/gun"
 	"github.com/metacubex/mihomo/transport/shadowsocks/core"
 	"github.com/metacubex/mihomo/transport/socks5"
@@ -91,6 +92,20 @@ func New(config LC.TrojanServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
 	}
 	if realIP.Header != "" && len(realIP.Trusted) == 0 {
 		log.Warnln("[Trojan] %s: trusted-proxy-header %q is ignored until trusted-proxies lists the reverse proxies", config.Listen, realIP.Header)
+	}
+
+	masks, err := config.FinalMask.Parse()
+	if err != nil {
+		return nil, err
+	}
+	if err = masks.CheckServer(); err != nil {
+		return nil, err
+	}
+	if masks.HasUDP() {
+		return nil, errors.New("finalmask.udp needs xhttp over HTTP/3, a Trojan listener runs over TCP: use finalmask.tcp")
+	}
+	if masks.NeedsTLSHello() {
+		log.Warnln("[Trojan] %s: the fragment of finalmask.tcp does nothing on a listener with packets \"tlshello\", only clients send a ClientHello", config.Listen)
 	}
 
 	sl := &Listener{atomic.Bool{}, config, nil, users, pickCipher, h, realIP, nil}
@@ -222,7 +237,11 @@ func New(config LC.TrojanServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
 		httpServer.Handler = fallback.WebSocket(config.WsPath, page, func(w http.ResponseWriter, r *http.Request) {
 			conn, err := v2ray.StreamUpgradedWebsocketConn(w, r)
 			if err != nil {
-				http.Error(w, err.Error(), 500)
+				if errors.Is(err, v2ray.ErrNotWebSocketUpgrade) {
+					http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+					return
+				}
+				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
 			sl.HandleHTTPConn(r, conn, tunnel, additions...)
@@ -267,6 +286,8 @@ func New(config LC.TrojanServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
 		if err != nil {
 			return nil, err
 		}
+		// The masks sit under TLS, REALITY and the others, as in Xray.
+		l = finalmask.NewListener(l, masks)
 		if shadowTLSBuilder != nil {
 			l = shadowTLSBuilder.NewListener(l)
 		} else if restlsBuilder != nil {

@@ -165,12 +165,18 @@ func handleUDPToRemote(packet C.UDPPacket, pc C.PacketConn, addr *net.UDPAddr) e
 	return nil
 }
 
-func handleUDPToLocal(writeBack C.WriteBack, pc C.PacketConn, sender C.PacketSender, key string, oAddrPort netip.AddrPort) {
+func handleUDPToLocal(writeBack C.WriteBack, pc C.PacketConn, sender C.PacketSender, key string, oAddrPort netip.AddrPort, session *udpSession) {
 	defer func() {
+		session.retire()
 		sender.Close()
+		// off the table before the outbound is closed, which may take a while:
+		// the next datagram opens a new session instead of going to this one
+		natTable.DeleteSender(key, sender, func(rAddr string, conn *net.UDPConn) {
+			_ = conn.Close()
+			log.Debugln("Closing TProxy local conn... lAddr=%s rAddr=%s", key, rAddr)
+		})
 		_ = pc.Close()
-		closeAllLocalCoon(key)
-		natTable.Delete(key)
+		session.release()
 	}()
 
 	for {
@@ -179,6 +185,7 @@ func handleUDPToLocal(writeBack C.WriteBack, pc C.PacketConn, sender C.PacketSen
 		if err != nil {
 			return
 		}
+		session.touch()
 
 		fromUDPAddr, isUDPAddr := from.(*net.UDPAddr)
 		if !isUDPAddr {
@@ -205,16 +212,6 @@ func handleUDPToLocal(writeBack C.WriteBack, pc C.PacketConn, sender C.PacketSen
 			return
 		}
 	}
-}
-
-func closeAllLocalCoon(lAddr string) {
-	natTable.RangeForLocalConn(lAddr, func(key string, value *net.UDPConn) bool {
-		conn := value
-
-		conn.Close()
-		log.Debugln("Closing TProxy local conn... lAddr=%s rAddr=%s", lAddr, key)
-		return true
-	})
 }
 
 func handleSocket(inbound, outbound net.Conn) {

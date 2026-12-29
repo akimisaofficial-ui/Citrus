@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"slices"
 	"syscall"
 	"testing"
 
@@ -24,12 +25,22 @@ func withOptions(t *testing.T, o Options) {
 func TestForInboundTypes(t *testing.T) {
 	withOptions(t, Options{Enable: true})
 
-	for _, typ := range []C.Type{C.SHADOWSOCKS, C.SNELL, C.VLESS, C.TROJAN, C.TUIC, C.HYSTERIA2,
-		C.ANYTLS, C.MIERU, C.SUDOKU, C.TRUSTTUNNEL, C.SHADOWQUIC} {
+	server := []C.Type{C.SHADOWSOCKS, C.SNELL, C.VLESS, C.TROJAN, C.TUIC, C.HYSTERIA2,
+		C.ANYTLS, C.MIERU, C.SUDOKU, C.TRUSTTUNNEL, C.NAIVE, C.SHADOWQUIC}
+	client := []C.Type{C.HTTP, C.HTTPS, C.SOCKS4, C.SOCKS5, C.REDIR, C.TPROXY, C.TUN, C.TUNNEL, C.INNER}
+	for _, typ := range server {
 		assert.NotNil(t, For(&C.Metadata{Type: typ}), "%s is a server inbound and must be guarded", typ)
 	}
-	for _, typ := range []C.Type{C.HTTP, C.HTTPS, C.SOCKS4, C.SOCKS5, C.REDIR, C.TPROXY, C.TUN, C.TUNNEL, C.INNER} {
+	for _, typ := range client {
 		assert.Nil(t, For(&C.Metadata{Type: typ}), "%s is a client inbound and must stay unguarded", typ)
+	}
+
+	// Upstream adds inbound types before INNER (Naive came in that way): each
+	// one must be put in a list here, and in IsServerInbound if its users are
+	// a server's, or it stays unguarded.
+	for typ := C.HTTP; typ <= C.INNER; typ++ {
+		assert.True(t, slices.Contains(server, typ) != slices.Contains(client, typ),
+			"inbound type %s (%d) must be listed as server or client, exactly once", typ, typ)
 	}
 }
 
@@ -287,4 +298,25 @@ func TestPacketConnKeepsSyscallConn(t *testing.T) {
 	pc := NewPacketConn(udp, For(&C.Metadata{Type: C.VLESS}))
 	_, ok := pc.(syscall.Conn)
 	assert.True(t, ok, "a guarded UDP socket must still look like a system conn")
+}
+
+// BlockReason is the judgement of an address without the config: neither an
+// allow-list nor a guard that is off lets an address through, and an address
+// this host gets later is known from then on.
+func TestBlockReason(t *testing.T) {
+	withOptions(t, Options{Enable: false, AllowIPs: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}})
+	own := netip.MustParseAddr("93.184.216.34")
+	hasOwn := false
+	oldIsLocal := isLocalIP
+	isLocalIP = func(addr netip.Addr) bool { return hasOwn && addr == own }
+	t.Cleanup(func() { isLocalIP = oldIsLocal })
+
+	for _, addr := range []string{"127.0.0.1", "10.0.0.1", "fe80::1%eth0", "::ffff:192.168.0.1", "169.254.169.254"} {
+		assert.NotEmpty(t, BlockReason(netip.MustParseAddr(addr)), addr)
+	}
+	assert.NotEmpty(t, BlockReason(netip.Addr{}))
+	assert.Empty(t, BlockReason(own))
+	hasOwn = true
+	assert.Equal(t, "address of this host", BlockReason(own))
+	assert.Equal(t, "address of this host", BlockReason(netip.MustParseAddr("::ffff:93.184.216.34")))
 }

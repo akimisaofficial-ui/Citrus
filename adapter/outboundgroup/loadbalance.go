@@ -126,7 +126,10 @@ func (lb *LoadBalance) DialContext(ctx context.Context, metadata *C.Metadata) (c
 	if err == nil {
 		c.AppendToChains(lb)
 	} else {
-		lb.onDialFailed(proxy.Type(), err, lb.healthCheck)
+		if !callerGone(ctx) {
+			lb.onDialFailed(proxy.Type(), err, lb.healthCheck)
+		}
+		err = &C.GroupDialError{Group: lb.Name(), Proxy: proxy, Err: err}
 	}
 
 	if N.NeedHandshake(c) {
@@ -144,14 +147,13 @@ func (lb *LoadBalance) DialContext(ctx context.Context, metadata *C.Metadata) (c
 
 // ListenPacketContext implements C.ProxyAdapter
 func (lb *LoadBalance) ListenPacketContext(ctx context.Context, metadata *C.Metadata) (pc C.PacketConn, err error) {
-	defer func() {
-		if err == nil {
-			pc.AppendToChains(lb)
-		}
-	}()
-
 	proxy := lb.Unwrap(metadata, true)
-	return proxy.ListenPacketContext(ctx, metadata)
+	pc, err = proxy.ListenPacketContext(ctx, metadata)
+	if err != nil {
+		return nil, &C.GroupDialError{Group: lb.Name(), Proxy: proxy, Err: err}
+	}
+	pc.AppendToChains(lb)
+	return pc, nil
 }
 
 // SupportUDP implements C.ProxyAdapter
@@ -242,6 +244,14 @@ func strategyStickySessions(url string, keyOf keyFn) strategyFn {
 				return proxy
 			} else {
 				nowIdx = int(jumpHash(key+uint64(time.Now().UnixNano()), int32(length)))
+			}
+		}
+
+		// the random picks above can miss the available nodes
+		for i, proxy := range proxies {
+			if proxy.AliveForTestUrl(url) {
+				lruCache.Set(key, i)
+				return proxy
 			}
 		}
 
