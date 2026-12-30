@@ -80,7 +80,13 @@ var _ proxydialer.Tunnel = Tunnel
 
 func (t tunnel) HandleTCPConn(conn net.Conn, metadata *C.Metadata) {
 	connCtx := icontext.NewConnContext(conn, metadata)
-	handleTCPConn(connCtx)
+	handleTCPConn(context.Background(), connCtx, nil)
+}
+
+// HandleTCPConnDial implements C.DialTunnel
+func (t tunnel) HandleTCPConnDial(ctx context.Context, conn net.Conn, metadata *C.Metadata, report func(err error)) {
+	connCtx := icontext.NewConnContext(conn, metadata)
+	handleTCPConn(ctx, connCtx, report)
 }
 
 func initUDP() {
@@ -168,7 +174,7 @@ func TCPIn() chan<- C.ConnContext {
 		tcpQueue = make(chan C.ConnContext, queueCapacity)
 		go func() {
 			for connCtx := range tcpQueue {
-				go handleTCPConn(connCtx)
+				go handleTCPConn(context.Background(), connCtx, nil)
 			}
 		}()
 	})
@@ -352,7 +358,20 @@ func needLookupIP(metadata *C.Metadata) bool {
 	return resolver.MappingEnabled() && metadata.Host == "" && metadata.DstIP.IsValid()
 }
 
+// maySniff reports whether the sniffer may look at the connection.
+//
+// The core's own connections keep the destination that the config gives
+// them, and a pinned address stays as it is.
+//
+// Connections of clients are sniffed as configured.
+func maySniff(metadata *C.Metadata) bool {
+	return metadata.Type != C.INNER && !metadata.DstIPPinned
+}
+
 func preHandleMetadata(metadata *C.Metadata) error {
+	if metadata.DstIPPinned {
+		return nil // no name may take the place of the address
+	}
 	// preprocess enhanced-mode metadata
 	if needLookupIP(metadata) {
 		host, exist := resolver.FindHostByIP(metadata.DstIP)
@@ -385,7 +404,9 @@ func preHandleMetadata(metadata *C.Metadata) error {
 // findProcessName is replaced in tests
 var findProcessName = process.FindProcessName
 
-func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, err error) {
+// resolveMetadata finds the proxy for metadata. ctx only bounds the lookup of
+// the host an IP rule asks for.
+func resolveMetadata(ctx context.Context, metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, err error) {
 	if metadata.SpecialProxy != "" {
 		var exist bool
 		proxy, exist = proxies[metadata.SpecialProxy]
@@ -408,7 +429,7 @@ func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, err erro
 	helper := C.RuleMatchHelper{
 		ResolveIP: func() {
 			if !resolved && metadata.Host != "" && !metadata.Resolved() {
-				ctx, cancel := context.WithTimeout(context.Background(), resolver.DefaultDNSTimeout)
+				ctx, cancel := context.WithTimeout(ctx, resolver.DefaultDNSTimeout)
 				defer cancel()
 				ip, err := resolver.ResolveIP(ctx, metadata.Host)
 				if err != nil {
@@ -515,13 +536,18 @@ func handleUDPConn(packet C.PacketAdapter) {
 	sender, loaded := natTable.GetOrCreate(key, func() C.PacketSender {
 		session = newUDPSession(metadata)
 		sender := newPacketSender()
-		if sniffingEnable && snifferDispatcher.Enable() {
+		if sniffingEnable && snifferDispatcher.Enable() && maySniff(metadata) {
 			return session.wrap(snifferDispatcher.UDPSniff(packet, sender, newProtocolVerdict()))
 		}
 		return session.wrap(sender)
 	})
 	if !loaded {
-		session.open()
+		if !session.open(key) {
+			sender.Close()
+			natTable.DeleteSender(key, sender, nil)
+			packet.Drop()
+			return
+		}
 		dial := func() (C.PacketConn, C.WriteBackProxy, error) {
 			originMetadata := metadata  // save origin metadata
 			metadata = metadata.Clone() // don't modify PacketAdapter's metadata
@@ -530,10 +556,13 @@ func handleUDPConn(packet C.PacketAdapter) {
 				log.Warnln("[UDP] DoSniff error: %s", err.Error())
 				return nil, nil, err
 			}
+			if session.context().Err() != nil {
+				return nil, nil, errUDPSessionClosed
+			}
 
 			_ = preHandleMetadata(metadata) // error was pre-checked
 
-			proxy, rule, err := resolveMetadata(metadata)
+			proxy, rule, err := resolveMetadata(session.context(), metadata)
 			if err != nil {
 				log.Warnln("[UDP] Parse metadata failed: %s", err.Error())
 				return nil, nil, err
@@ -547,15 +576,22 @@ func handleUDPConn(packet C.PacketAdapter) {
 			}
 
 			dialMetadata := metadata.Pure()
-			ctx, cancel := context.WithTimeout(context.Background(), C.DefaultUDPTimeout)
+			ctx, cancel := context.WithTimeout(session.context(), C.DefaultUDPTimeout)
 			defer cancel()
+			failed, dialStart := failedHistory()
 			rawPc, err := retry(ctx, func(ctx context.Context) (C.PacketConn, error) {
 				return proxy.ListenPacketContext(ctx, dialMetadata)
 			}, func(err error) {
-				logMetadataErr(metadata, rule, proxy, err)
+				if session.context().Err() == nil { // not a dial the session limit gave up
+					logMetadataErr(metadata, rule, proxy, err)
+				}
 			})
 			if err != nil {
 				admission.Release()
+				// a session the limit closed while it was dialed did not fail
+				if failed != nil && session.context().Err() == nil {
+					failed.Add(metadata, rule, proxy, err, dialStart)
+				}
 				return nil, nil, err
 			}
 			logMetadata(metadata, rule, rawPc)
@@ -575,14 +611,19 @@ func handleUDPConn(packet C.PacketAdapter) {
 		}
 
 		go func() {
-			pc, proxy, err := dial()
-			if err != nil {
-				session.release()
+			if err := session.wait(); err != nil {
 				sender.Close()
-				natTable.Delete(key)
+				natTable.DeleteSender(key, sender, nil)
 				return
 			}
-			sender.Process(pc, proxy)
+			defer session.release()
+			pc, proxy, err := dial()
+			if err != nil {
+				sender.Close()
+				natTable.DeleteSender(key, sender, nil)
+				return
+			}
+			sender.Process(session.countSends(pc), proxy)
 		}()
 	}
 	sender.Send(packet) // nonblocking
@@ -617,7 +658,7 @@ func newProtocolVerdict() func(metadata *C.Metadata) bool {
 // decision that can be honoured is a REJECT: the packet is dropped.
 func protocolVerdict(metadata *C.Metadata) bool {
 	_ = preHandleMetadata(metadata) // error was pre-checked
-	proxy, rule, err := resolveMetadata(metadata)
+	proxy, rule, err := resolveMetadata(context.Background(), metadata)
 	if err != nil || proxy == nil {
 		return false
 	}
@@ -636,7 +677,9 @@ func protocolVerdict(metadata *C.Metadata) bool {
 	return false
 }
 
-func handleTCPConn(connCtx C.ConnContext) {
+// handleTCPConn dials and relays connCtx. ctx bounds the dial; report, when not
+// nil, is told how it goes (C.DialTunnel).
+func handleTCPConn(ctx context.Context, connCtx C.ConnContext, report func(err error)) {
 	if !isHandle(connCtx.Metadata().Type) {
 		_ = connCtx.Conn().Close()
 		return
@@ -646,7 +689,7 @@ func handleTCPConn(connCtx C.ConnContext) {
 		_ = conn.Close()
 	}(connCtx.Conn())
 
-	remoteConn, cancel := dialTCPConn(connCtx)
+	remoteConn, cancel := dialTCPConn(ctx, connCtx, report)
 	if remoteConn == nil {
 		return
 	}
@@ -670,7 +713,7 @@ func handleTCPConn(connCtx C.ConnContext) {
 // instead of 8 KiB.
 //
 //go:noinline
-func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
+func dialTCPConn(parent context.Context, connCtx C.ConnContext, report func(err error)) (C.Conn, context.CancelFunc) {
 	metadata := connCtx.Metadata()
 	if !metadata.Valid() {
 		log.Warnln("[Metadata] not valid: %#v", metadata)
@@ -686,7 +729,7 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 
 	conn := connCtx.Conn()
 	conn.ResetPeeked() // reset before sniffer
-	if sniffingEnable && snifferDispatcher.Enable() {
+	if sniffingEnable && snifferDispatcher.Enable() && maySniff(metadata) {
 		// Try to sniff a domain when `preHandleMetadata` failed, this is usually
 		// caused by a "Fake DNS record missing" error when enhanced-mode is fake-ip.
 		if snifferDispatcher.TCPSniff(conn, metadata) {
@@ -702,7 +745,7 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 		return nil, nil
 	}
 
-	proxy, rule, err := resolveMetadata(metadata)
+	proxy, rule, err := resolveMetadata(context.Background(), metadata)
 	if err != nil {
 		log.Warnln("[Metadata] parse failed: %s", err.Error())
 		return nil, nil
@@ -711,9 +754,10 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 	// While the outbound dials, wait for the client's first bytes, so that a
 	// connection with a lazy handshake can send them along with it. The
 	// outbounds that never have one skip it: a goroutine, a buffer and three
-	// deadline changes per connection.
+	// deadline changes per connection. With report the caller writes nothing
+	// before the dial is over, so there is nothing to wait for.
 	peekMutex := sync.Mutex{}
-	peeking := !conn.Peeked() && mayNeedHandshake(proxy, metadata)
+	peeking := report == nil && !conn.Peeked() && mayNeedHandshake(proxy, metadata)
 	if peeking {
 		peekMutex.Lock()
 		go func() {
@@ -751,7 +795,8 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 	var peekBytes []byte
 	var peekLen int
 
-	ctx, cancel := tcpConnectContext(context.Background())
+	ctx, cancel := tcpConnectContext(parent)
+	failed, dialStart := failedHistory()
 	remoteConn, err := retry(ctx, func(ctx context.Context) (remoteConn C.Conn, err error) {
 		remoteConn, err = proxy.DialContext(ctx, dialMetadata)
 		if err != nil {
@@ -768,6 +813,7 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 							return
 						}
 					}
+					err = &C.ConnError{Chains: remoteConn.Chains(), ProviderChains: remoteConn.ProviderChains(), Err: err}
 					remoteConn = nil
 				}
 			}()
@@ -784,11 +830,23 @@ func dialTCPConn(connCtx C.ConnContext) (C.Conn, context.CancelFunc) {
 		}
 		return
 	}, func(err error) {
+		if parent.Err() != nil {
+			return // the caller gave the dial up
+		}
 		logMetadataErr(metadata, rule, proxy, err)
+		if report != nil {
+			report(err)
+		}
 	})
 	if err != nil {
 		cancel()
+		if failed != nil && parent.Err() == nil {
+			failed.Add(metadata, rule, proxy, err, dialStart)
+		}
 		return nil, nil
+	}
+	if report != nil {
+		report(nil)
 	}
 	logMetadata(metadata, rule, remoteConn)
 
@@ -836,6 +894,16 @@ func logRejected(metadata *C.Metadata, err error) {
 		suppressed = fmt.Sprintf(" (and %d more since the last line)", limitErr.Suppressed)
 	}
 	log.Infoln("[%s] %s --> %s rejected by the user limits: %s%s", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.LogAddress(), limitErr.Detail, suppressed)
+}
+
+// failedHistory returns the history of failed connections and the time now, or
+// nil when it is off.
+func failedHistory() (*statistic.FailedHistory, time.Time) {
+	h := statistic.Failed()
+	if h == nil {
+		return nil, time.Time{}
+	}
+	return h, time.Now()
 }
 
 func logMetadataErr(metadata *C.Metadata, rule C.Rule, proxy C.ProxyAdapter, err error) {

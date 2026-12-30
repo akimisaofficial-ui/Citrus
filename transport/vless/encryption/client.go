@@ -198,8 +198,8 @@ func (i *ClientInstance) Handshake(conn net.Conn) (*CommonConn, error) {
 
 	if i.Seconds > 0 && seconds > 0 {
 		i.RWLock.Lock()
-		// Wall clock, not the monotonic reading: the server drops its tickets by the wall
-		// clock, and the monotonic one stops while the device sleeps (XTLS/Xray-core#7692).
+		// Round(0): by the wall clock, as the server. The monotonic clock may stop
+		// while the device sleeps, and the ticket would seem valid long after.
 		i.Expire = time.Now().Round(0).Add(time.Duration(seconds) * time.Second)
 		i.PfsKey = pfsKey
 		i.Ticket = encryptedTicket[:16]

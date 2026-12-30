@@ -3,7 +3,7 @@ module github.com/metacubex/mihomo
 go 1.26.0
 
 require (
-	github.com/Nemu-x/desync v0.2.1-0.20261029232908-673cbefddb80
+	github.com/Nemu-x/desync v0.3.1
 	github.com/apernet/hysteria/core/v2 v2.14.1
 	github.com/bahlo/generic-list-go v0.2.0
 	github.com/dlclark/regexp2 v1.12.0
