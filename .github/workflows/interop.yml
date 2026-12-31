@@ -35,8 +35,8 @@ permissions:
 env:
   # Pinned Xray-core release. To bump: change both values; the hash is the
   # SHA2-256 line of Xray-linux-64.zip.dgst on the release page.
-  XRAY_VERSION: v26.12.22
-  XRAY_SHA256: 70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e
+  XRAY_VERSION: v26.12.31
+  XRAY_SHA256: 0bbcb82064445b3bac014f36769a5edb0450572648663980b37348c4ecd2b6dd
 
 jobs:
   interop:

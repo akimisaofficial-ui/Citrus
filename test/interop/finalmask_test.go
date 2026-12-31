@@ -5,6 +5,7 @@ package interop
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -202,6 +203,10 @@ func (c finalMaskCase) citrusServer(t *testing.T, block obj) int {
 	return port
 }
 
+const finalMaskChainNoSudoku = `{"tcp": [
+	{"type": "header-custom", "settings": {"clients": [[{"rand": 8}]], "servers": [[{"rand": 8}]]}},
+	{"type": "fragment", "settings": {"packets": "1-2", "length": "10-20"}}]}`
+
 func (c finalMaskCase) citrusClient(t *testing.T, server int, block obj) int {
 	port := freePort(t)
 	proxy := merge(c.proxy, obj{"type": "vless", "server": "127.0.0.1", "port": server, "uuid": c.id, "udp": false,
@@ -227,8 +232,18 @@ func (c finalMaskCase) citrusClient(t *testing.T, server int, block obj) int {
 
 // eachFinalMask runs every TCP block over plain TLS, the chain over every
 // transport, and every UDP block over HTTP/3.
-func eachFinalMask(t *testing.T, run func(t *testing.T, c finalMaskCase, block string)) {
+func eachFinalMask(t *testing.T, each func(t *testing.T, c finalMaskCase, block string)) {
 	needXray(t)
+	noSudoku := xrayAtLeast(t, 26, 12, 31)
+	run := func(t *testing.T, c finalMaskCase, block string) {
+		if noSudoku && strings.Contains(block, `"sudoku"`) {
+			if block != finalMaskChain {
+				t.Skip("Xray v26.12.31 has tsudoku in place of sudoku (#7531)")
+			}
+			block = finalMaskChainNoSudoku
+		}
+		each(t, c, block)
+	}
 	for name, block := range finalMaskTCP {
 		t.Run("raw/"+name, func(t *testing.T) { run(t, newFinalMaskCase(t, finalMaskTransports[0]), block) })
 	}
@@ -243,6 +258,9 @@ func eachFinalMask(t *testing.T, run func(t *testing.T, c finalMaskCase, block s
 func TestCitrusClientXrayServerFinalMask(t *testing.T) {
 	eachFinalMask(t, func(t *testing.T, c finalMaskCase, block string) {
 		if c.reality {
+			if xrayAtLeast(t, 26, 12, 31) {
+				t.Skip("no mask that Xray's REALITY inbound takes is left without sudoku")
+			}
 			// Xray v26.12.22 panics on a REALITY inbound whose innermost or
 			// outermost mask has no CloseWrite: fragment and header-custom.
 			block = finalMaskTCP["sudoku-entropy"]
@@ -252,7 +270,7 @@ func TestCitrusClientXrayServerFinalMask(t *testing.T) {
 	})
 	t.Run("mismatch", func(t *testing.T) {
 		c := newFinalMaskCase(t, finalMaskTransports[0])
-		checkBlocked(t, c.citrusClient(t, c.xrayServer(t, finalMaskBlock(t, finalMaskTCP["sudoku-ascii"])), nil))
+		checkBlocked(t, c.citrusClient(t, c.xrayServer(t, finalMaskBlock(t, finalMaskTCP["header-custom"])), nil))
 	})
 	t.Run("h3/udphop", func(t *testing.T) {
 		c := newFinalMaskCase(t, finalMaskH3)
@@ -268,7 +286,7 @@ func TestXrayClientCitrusServerFinalMask(t *testing.T) {
 	})
 	t.Run("mismatch", func(t *testing.T) {
 		c := newFinalMaskCase(t, finalMaskTransports[0])
-		checkBlocked(t, c.xrayClient(t, c.citrusServer(t, finalMaskBlock(t, finalMaskTCP["sudoku-ascii"])), nil))
+		checkBlocked(t, c.xrayClient(t, c.citrusServer(t, finalMaskBlock(t, finalMaskTCP["header-custom"])), nil))
 	})
 }
 

@@ -438,6 +438,7 @@ func TestXrayClientCitrusServerGRPC(t *testing.T) {
 		}},
 	}, cp)
 	checkTraffic(t, cp)
+	checkVisionBulk(t, cp) // big bodies each way through one h2 connection
 }
 
 // --- 6. Fallbacks that take h2 (vless and trojan over TLS): Xray client -> Citrus server ---

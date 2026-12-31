@@ -35,6 +35,10 @@ func NewServerHandler(options ServerOption) http.Handler {
 			writer.Header().Set("Content-Type", "application/grpc")
 			writer.Header().Set("TE", "trailers")
 			writer.WriteHeader(http.StatusOK)
+			// answer before the first data, as Xray v26.12.31 does (#7824)
+			if flusher, ok := writer.(http.Flusher); ok {
+				flusher.Flush()
+			}
 
 			conn := &Conn{
 				initFn: func(addr *httputils.NetAddr) (io.ReadCloser, error) {
@@ -52,6 +56,8 @@ func NewServerHandler(options ServerOption) http.Handler {
 			}
 			connHandler(wrapper, request)
 			wrapper.CloseWrapper()
+			// without the status a gRPC client takes the end of the stream for an error
+			writer.Header().Set(http.TrailerPrefix+"Grpc-Status", "0")
 
 			return
 		}

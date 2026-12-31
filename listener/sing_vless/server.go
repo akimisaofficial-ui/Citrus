@@ -182,6 +182,7 @@ func New(config LC.VlessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
 		// before the conn reaches serveConn and its own handshake deadline
 		ReadHeaderTimeout: handshakeTimeout.Load(),
 		Protocols:         new(http.Protocols),
+		HTTP2:             httputils.ServerHTTP2Config(),
 	}
 	tlsConfig := &tls.Config{Time: ntp.Now, MinVersion: tls.VersionTLS12}
 	var shadowTLSBuilder *shadowtls.Builder
